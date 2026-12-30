@@ -33,10 +33,14 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 |---|---|---|
 | `/api/v1/auth` | 모두 | 로그인, 토큰 갱신, 로그아웃, 내 정보, 비밀번호 변경 |
 | `/api/v1/operator/schools` | 운영자 | 학교 등록, 학교 관리자 계정 발급·초기화·비활성화 |
-| `/api/v1/admin` | 학교 관리자 | 학교 코드 재발급, 교사 계정 발급·초기화·비활성화 |
+| `/api/v1/admin/school`, `/settings`, `/accounts` | 학교 관리자 | 학교 코드 재발급, 학교 설정, 교사 계정 발급·초기화·비활성화 |
+| `/api/v1/admin/subjects`, `/rooms`, `/teachers` | 학교 관리자 | 과목, 교실, 교사 (학기가 바뀌어도 그대로 사용) |
+| `/api/v1/admin/terms` | 학교 관리자 | 학기와 학기별 일과(`/schedule`), 학급(`/classes`), 교사 조건(`/teacher-conditions`), 수업(`/lessons`) |
 
 - 교사와 학교 관리자는 `schoolCode`를 함께 보내 로그인하고, 운영자는 `schoolCode` 없이 로그인합니다.
 - 갱신 토큰은 한 번만 쓸 수 있습니다. 이미 쓴 토큰을 다시 보내면 세션이 끝나므로, 앱은 갱신 요청을 동시에 보내지 않아야 합니다.
+- 요일은 1(월)~5(금)로 표시합니다. 수업의 `blocks`는 주당 시수를 나누는 방식이며, `[2, 1]`은 2시간 연속 한 번과 1시간 한 번입니다.
+- 학급 수업과 이동수업 묶음은 모두 `lessons`로 다룹니다. 이동수업 묶음은 학급과 `sections`(분반)가 여러 개입니다.
 - 오류 응답의 `code` 값으로 오류 종류를 구분합니다.
 
 ## 테스트
@@ -57,5 +61,6 @@ SQL에 학교 조건을 빠뜨려도 PostgreSQL이 다른 학교의 행을 막�
 
 - `uranus_app` 역할에 필요한 권한
 - `enable row level security`와 `school_id = current_school_id()` 정책
+- `school_id`를 포함한 외래 키 (외래 키 검사는 행 보안을 거치지 않음)
 
 `compose.yaml`의 계정은 로컬 개발 전용입니다. 운영 환경의 접속 정보는 저장소에 커밋하지 않습니다.

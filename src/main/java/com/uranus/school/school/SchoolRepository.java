@@ -43,6 +43,28 @@ public class SchoolRepository {
 			.single();
 	}
 
+	public SchoolSettings settings(UUID id) {
+		return jdbc.sql("""
+				select teacher_name_visibility, swap_approval, max_daily_lessons, max_consecutive_lessons
+				from school where id = :id
+				""").param("id", id).query(SchoolSettings.class).single();
+	}
+
+	void updateSettings(UUID id, SchoolSettings settings) {
+		jdbc.sql("""
+				update school
+				set teacher_name_visibility = :visibility, swap_approval = :approval,
+				    max_daily_lessons = :daily, max_consecutive_lessons = :consecutive
+				where id = :id
+				""")
+			.param("id", id)
+			.param("visibility", settings.teacherNameVisibility().name())
+			.param("approval", settings.swapApproval().name())
+			.param("daily", settings.maxDailyLessons())
+			.param("consecutive", settings.maxConsecutiveLessons())
+			.update();
+	}
+
 	Optional<School> updateCode(UUID id, String code) {
 		return jdbc.sql("update school set code = :code where id = :id returning id, name, code")
 			.param("id", id)

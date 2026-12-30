@@ -38,6 +38,17 @@ class SchoolService {
 			.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 	}
 
+	SchoolSettings settings(UUID schoolId) {
+		return scope.school(schoolId, () -> schools.settings(schoolId));
+	}
+
+	SchoolSettings updateSettings(UUID schoolId, SchoolSettings settings) {
+		return scope.school(schoolId, () -> {
+			schools.updateSettings(schoolId, settings);
+			return settings;
+		});
+	}
+
 	/** 기존 코드는 바로 쓸 수 없게 된다. 이미 로그인한 교사는 로그아웃되지 않는다. */
 	School reissueCode(UUID schoolId) {
 		return withUniqueCode(
