@@ -25,6 +25,10 @@ import com.uranus.school.masterdata.Teacher;
 import com.uranus.school.masterdata.TeacherRepository;
 import com.uranus.school.masterdata.Term;
 import com.uranus.school.masterdata.TermRepository;
+import com.uranus.school.news.News.Audience;
+import com.uranus.school.news.News.Detail;
+import com.uranus.school.news.News.Kind;
+import com.uranus.school.news.NewsWriter;
 
 /** 시간표 초안을 만들고 고치고 공개한다. 학교 범위에서 호출해야 한다. */
 @Service
@@ -50,9 +54,11 @@ class TimetableService {
 
 	private final TimetableReplacement replacement;
 
+	private final NewsWriter news;
+
 	TimetableService(TermRepository terms, LessonRepository lessons, TeacherRepository teachers,
 			TimetableRepository timetables, GenerationQueue queue, ConditionsLoader conditions,
-			TimetableExcel excel, TimetableReplacement replacement) {
+			TimetableExcel excel, TimetableReplacement replacement, NewsWriter news) {
 		this.terms = terms;
 		this.lessons = lessons;
 		this.teachers = teachers;
@@ -61,6 +67,7 @@ class TimetableService {
 		this.conditions = conditions;
 		this.excel = excel;
 		this.replacement = replacement;
+		this.news = news;
 	}
 
 	List<Timetable> list(UUID termId) {
@@ -234,6 +241,7 @@ class TimetableService {
 		}
 		timetables.publish(id, termId, effectiveFrom);
 		replacement.cancelOrphans(termId, cancelChanges);
+		news.write(Kind.TIMETABLE_PUBLISHED, Audience.EVERYONE, Detail.timetable(effectiveFrom));
 		return require(id);
 	}
 

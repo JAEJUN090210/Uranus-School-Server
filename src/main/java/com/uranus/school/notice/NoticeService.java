@@ -13,6 +13,10 @@ import com.uranus.school.common.ApiException;
 import com.uranus.school.common.ErrorCode;
 import com.uranus.school.masterdata.SchoolClass;
 import com.uranus.school.masterdata.TermRepository;
+import com.uranus.school.news.News.Audience;
+import com.uranus.school.news.News.Detail;
+import com.uranus.school.news.News.Kind;
+import com.uranus.school.news.NewsWriter;
 import com.uranus.school.notice.Notice.Target;
 import com.uranus.school.school.SchoolSettings.TeacherNameVisibility;
 import com.uranus.school.viewing.TeacherNames;
@@ -31,9 +35,12 @@ class NoticeService {
 
 	private final TermRepository terms;
 
-	NoticeService(NoticeRepository notices, TermRepository terms) {
+	private final NewsWriter news;
+
+	NoticeService(NoticeRepository notices, TermRepository terms, NewsWriter news) {
 		this.notices = notices;
 		this.terms = terms;
+		this.news = news;
 	}
 
 	private Optional<UUID> currentTerm() {
@@ -62,8 +69,16 @@ class NoticeService {
 	Notice write(CurrentAccount author, Notice.Input input) {
 		UUID term = currentTerm().orElseThrow(() -> new ApiException(ErrorCode.NO_TERM));
 		List<Target> targets = targets(author, term, input);
-		return require(notices.insert(term, author.id(), input.title().strip(), input.body().strip(),
+		Notice notice = require(notices.insert(term, author.id(), input.title().strip(), input.body().strip(),
 				input.wholeSchool(), targets), author);
+		// 새 공지는 학생에게만 알린다.
+		news.write(Kind.NOTICE_POSTED,
+				input.wholeSchool() ? Audience.ALL_STUDENTS
+						: Audience.students(targets.stream()
+							.map(target -> target.grade() + (target.number() == null ? "" : "-" + target.number()))
+							.toList()),
+				Detail.notice(notice.id(), notice.title()));
+		return notice;
 	}
 
 	/** 쓴 사람만 고칠 수 있다. */
@@ -83,6 +98,7 @@ class NoticeService {
 			throw new ApiException(ErrorCode.FORBIDDEN);
 		}
 		notices.delete(id);
+		news.forgetNotice(id);
 	}
 
 	Notice pin(CurrentAccount admin, UUID id, boolean pinned) {

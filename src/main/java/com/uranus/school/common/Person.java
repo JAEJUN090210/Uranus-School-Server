@@ -1,4 +1,4 @@
-package com.uranus.school.change;
+package com.uranus.school.common;
 
 import java.util.UUID;
 

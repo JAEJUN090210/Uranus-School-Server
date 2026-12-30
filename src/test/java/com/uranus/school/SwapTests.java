@@ -34,6 +34,8 @@ class SwapTests {
 
 	private static final LocalDate TUESDAY = MONDAY.plusDays(1);
 
+	private static final String PUBLISHED = "TIMETABLE_PUBLISHED";
+
 	@Autowired
 	private ApiClient api;
 
@@ -137,6 +139,18 @@ class SwapTests {
 		assertThat(own.get(0).path("lessons").size()).isZero();
 		assertThat(own.get(0).path("removed").size()).isEqualTo(1);
 		assertThat(own.get(1).path("lessons").size()).isEqualTo(1);
+
+		assertThat(api.newsKinds(kimToken)).as("상대 교사").containsExactly("SWAP_APPLIED", "SWAP_REQUESTED", PUBLISHED);
+		assertThat(api.newsKinds(leeToken)).as("요청한 교사").containsExactly("SWAP_APPLIED", PUBLISHED);
+		assertThat(api.newsKinds(school.adminToken())).as("스스로 한 일은 빼고 승인할 것만").containsExactly("SWAP_ACCEPTED");
+		JsonNode news = studentNews(1);
+		assertThat(news.get(0).path("kind").asString()).isEqualTo("SWAP_APPLIED");
+		assertThat(news.get(0).path("detail").path("other").path("name").asString()).isEqualTo("2과목");
+		assertThat(news.toString()).as("학생에게는 이름과 사유를 보내지 않는다")
+			.doesNotContain("이서연")
+			.doesNotContain("김민수")
+			.doesNotContain("출장");
+		assertThat(studentNews(2).size()).as("다른 반은 새 시간표만").isEqualTo(1);
 	}
 
 	@Test
@@ -146,6 +160,7 @@ class SwapTests {
 		assertThat(rejected.text("status")).isEqualTo("REJECTED");
 		assertThat(rejected.text("note")).isEqualTo("그날은 어려워요");
 		assertThat(teacher(kimToken, refused, "acceptance", null).text("code")).isEqualTo("SWAP_CLOSED");
+		assertThat(api.newsKinds(leeToken)).containsExactly("SWAP_REJECTED", PUBLISHED);
 
 		String withdrawn = request(MONDAY, TUESDAY).text("id");
 		assertThat(teacher(leeToken, withdrawn, "withdrawal", null).text("status")).isEqualTo("CANCELLED");
@@ -153,6 +168,7 @@ class SwapTests {
 		String returned = request(MONDAY, TUESDAY).text("id");
 		teacher(kimToken, returned, "acceptance", null);
 		assertThat(admin(HttpMethod.POST, "/swaps/" + returned + "/return", Map.of()).text("status")).isEqualTo("RETURNED");
+		assertThat(api.newsKinds(kimToken).getFirst()).as("반려는 상대 교사에게도 알린다").isEqualTo("SWAP_RETURNED");
 
 		String expired = request(MONDAY, TUESDAY).text("id");
 		scope.school(UUID.fromString(school.id()),
@@ -186,6 +202,7 @@ class SwapTests {
 
 		assertThat(accepted.text("status")).isEqualTo("CANCELLED");
 		assertThat(accepted.text("note")).contains("그사이 시간표가 바뀌어");
+		assertThat(api.newsKinds(leeToken).getFirst()).isEqualTo("SWAP_FAILED");
 		assertThat(day(MONDAY, 1).path("lessons").get(0).path("movedFrom").isNull()).isTrue();
 	}
 
@@ -212,6 +229,9 @@ class SwapTests {
 		assertThat(admin(HttpMethod.POST, "/swaps/" + id + "/cancellation", Map.of("note", "행사")).text("status"))
 			.isEqualTo("CANCELLED");
 		assertThat(day(MONDAY, 0).path("removed").size()).isZero();
+		assertThat(api.newsKinds(leeToken).getFirst()).isEqualTo("SWAP_UNDONE");
+		assertThat(api.newsKinds(school.adminToken())).as("상대 교사만 승인하는 학교에서는 반영한 것을 관리자에게 알린다")
+			.containsExactly("SWAP_APPLIED");
 	}
 
 	@Test
@@ -234,6 +254,10 @@ class SwapTests {
 		JsonNode monday = day(MONDAY, 0).path("lessons").get(0);
 		assertThat(monday.path("movedFrom").isNull()).isTrue();
 		assertThat(monday.path("sections").get(0).path("originalTeachers").isNull()).as("보강도 함께 취소된다").isTrue();
+	}
+
+	private JsonNode studentNews(int grade) {
+		return api.student("/news?grade=" + grade + "&number=1", school.code(), "10.2.0.1", null).body();
 	}
 
 	private Response request(LocalDate date, LocalDate peerDate) {
