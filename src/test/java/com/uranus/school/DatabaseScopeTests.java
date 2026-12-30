@@ -59,6 +59,16 @@ class DatabaseScopeTests {
 			.hasMessageContaining("row-level security");
 	}
 
+	/** 새 테이블을 만들면서 행 보안을 빠뜨리면 실패한다. */
+	@Test
+	void everyTableHasRowLevelSecurity() {
+		assertThat(jdbc.sql("""
+				select relname from pg_class
+				where relnamespace = 'public'::regnamespace and relkind = 'r' and relname <> 'flyway_schema_history'
+				  and (not relrowsecurity or not exists (select from pg_policy where polrelid = pg_class.oid))
+				""").query(String.class).list()).isEmpty();
+	}
+
 	@Test
 	void scopesCannotBeNested() {
 		UUID school = UUID.fromString(api.newSchool().id());

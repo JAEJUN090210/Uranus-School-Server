@@ -10,6 +10,8 @@ import com.uranus.school.auth.SessionRepository;
 import com.uranus.school.common.ApiException;
 import com.uranus.school.common.ErrorCode;
 import com.uranus.school.database.DatabaseScope;
+import com.uranus.school.masterdata.Teacher;
+import com.uranus.school.masterdata.TeacherRepository;
 import com.uranus.school.school.SchoolRepository;
 
 /** 학교 소속 계정(관리자, 교사)을 관리한다. */
@@ -24,14 +26,17 @@ public class AccountService {
 
 	private final SessionRepository sessions;
 
+	private final TeacherRepository teachers;
+
 	private final Passwords passwords;
 
 	AccountService(DatabaseScope scope, SchoolRepository schools, AccountRepository accounts,
-			SessionRepository sessions, Passwords passwords) {
+			SessionRepository sessions, TeacherRepository teachers, Passwords passwords) {
 		this.scope = scope;
 		this.schools = schools;
 		this.accounts = accounts;
 		this.sessions = sessions;
+		this.teachers = teachers;
 		this.passwords = passwords;
 	}
 
@@ -43,6 +48,28 @@ public class AccountService {
 		return scope.school(schoolId, () -> {
 			requireSchool(schoolId);
 			return accounts.list(schoolId, role);
+		});
+	}
+
+	public List<AccountView> list(UUID schoolId) {
+		return scope.school(schoolId, () -> accounts.list(schoolId));
+	}
+
+	/** 등록된 교사에게 로그인 계정을 발급하고 연결한다. */
+	public Issued createForTeacher(UUID schoolId, UUID teacherId, String loginId) {
+		String password = passwords.temporary();
+		String hash = passwords.hashNew(password);
+		return scope.school(schoolId, () -> {
+			Teacher teacher = teachers.findForUpdate(teacherId)
+				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+			if (teacher.accountId() != null) {
+				throw new ApiException(ErrorCode.ACCOUNT_ALREADY_LINKED);
+			}
+			AccountView account = accounts
+				.insert(schoolId, Role.TEACHER, loginId.toLowerCase(Locale.ROOT), teacher.name(), hash)
+				.orElseThrow(() -> new ApiException(ErrorCode.LOGIN_ID_TAKEN));
+			teachers.linkAccount(teacherId, account.id());
+			return new Issued(account, password);
 		});
 	}
 
@@ -66,8 +93,8 @@ public class AccountService {
 			Account account = requireAccount(schoolId, role, accountId);
 			accounts.updatePassword(accountId, hash, true);
 			sessions.deleteByAccount(accountId);
-			return new Issued(new AccountView(accountId, account.loginId(), account.name(), account.active(), true, false),
-					password);
+			return new Issued(
+					new AccountView(accountId, role, account.loginId(), account.name(), account.active(), true, false), password);
 		});
 	}
 
@@ -79,8 +106,8 @@ public class AccountService {
 			if (!active) {
 				sessions.deleteByAccount(accountId);
 			}
-			return new AccountView(accountId, account.loginId(), account.name(), active, account.mustChangePassword(),
-					account.locked());
+			return new AccountView(accountId, role, account.loginId(), account.name(), active,
+					account.mustChangePassword(), account.locked());
 		});
 	}
 

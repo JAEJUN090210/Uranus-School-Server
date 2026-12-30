@@ -17,7 +17,7 @@ public class AccountRepository {
 	private static final String SELECT_ACCOUNT = "select id, school_id, role, login_id, name, password_hash, "
 			+ "must_change_password, active, " + LOCKED + " from account ";
 
-	private static final String VIEW_COLUMNS = "id, login_id, name, active, must_change_password, " + LOCKED;
+	private static final String VIEW_COLUMNS = "id, role, login_id, name, active, must_change_password, " + LOCKED;
 
 	private final JdbcClient jdbc;
 
@@ -50,6 +50,18 @@ public class AccountRepository {
 			.param("role", role.name())
 			.query(AccountView.class)
 			.list();
+	}
+
+	/** 학교의 관리자와 교사 계정 모두. */
+	public List<AccountView> list(UUID schoolId) {
+		return jdbc.sql("select " + VIEW_COLUMNS + " from account where school_id = :schoolId order by name, login_id")
+			.param("schoolId", schoolId)
+			.query(AccountView.class)
+			.list();
+	}
+
+	public void updateName(UUID id, String name) {
+		jdbc.sql("update account set name = :name where id = :id").param("id", id).param("name", name).update();
 	}
 
 	public boolean operatorExists() {

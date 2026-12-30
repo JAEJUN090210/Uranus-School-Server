@@ -1,8 +1,10 @@
 package com.uranus.school.common;
 
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -23,7 +25,22 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
 	@ExceptionHandler
 	ResponseEntity<ProblemDetail> handle(ApiException ex) {
-		return respond(ex.code());
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(ex.code().status, ex.getMessage());
+		body.setProperty("code", ex.code().name());
+		ex.properties().forEach(body::setProperty);
+		return ResponseEntity.status(ex.code().status).body(body);
+	}
+
+	/** DB 제약 조건 위반을 사용자가 이해할 수 있는 오류로 바꾼다. */
+	@ExceptionHandler
+	ResponseEntity<ProblemDetail> handle(DataIntegrityViolationException ex) {
+		String state = ex.getMostSpecificCause() instanceof SQLException cause ? cause.getSQLState() : "";
+		return switch (state) {
+			case "23505" -> respond(ErrorCode.DUPLICATE);
+			case "23503" -> respond(ErrorCode.REFERENCE_CONFLICT);
+			case "23P01" -> respond(ErrorCode.TERM_OVERLAP);
+			default -> throw ex;
+		};
 	}
 
 	@ExceptionHandler

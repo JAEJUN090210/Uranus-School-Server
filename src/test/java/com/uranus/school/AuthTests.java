@@ -81,7 +81,7 @@ class AuthTests {
 			api.login(school.code(), "teacher", "wrong");
 		}
 
-		Response reset = api.post("/admin/teachers/" + teacher.body().path("account").path("id").asString()
+		Response reset = api.post("/admin/accounts/" + teacher.body().path("account").path("id").asString()
 				+ "/password-reset", school.adminToken(), null);
 
 		assertThat(refresh(session).status()).isEqualTo(401);

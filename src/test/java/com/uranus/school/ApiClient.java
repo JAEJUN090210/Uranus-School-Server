@@ -1,6 +1,7 @@
 package com.uranus.school;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -97,8 +98,11 @@ public class ApiClient {
 		return new TestSchool(school.text("id"), school.text("code"), tokens.text("accessToken"));
 	}
 
+	/** 교사를 등록하고 계정을 발급한 응답. */
 	public Response newTeacher(TestSchool school, String loginId) {
-		return post("/admin/teachers", school.adminToken(), Map.of("loginId", loginId, "name", "김교사"));
+		Response teacher = post("/admin/teachers", school.adminToken(),
+				Map.of("name", "김교사", "active", true, "subjectIds", List.of()));
+		return post("/admin/accounts", school.adminToken(), Map.of("teacherId", teacher.text("id"), "loginId", loginId));
 	}
 
 }

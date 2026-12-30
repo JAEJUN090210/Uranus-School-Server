@@ -23,7 +23,7 @@ import com.uranus.school.account.AccountView;
 import com.uranus.school.account.Role;
 import com.uranus.school.auth.CurrentAccount;
 
-/** 학교 관리자: 학교 코드와 교사 계정 관리. 대상 학교는 항상 로그인 정보에서 가져온다. */
+/** 학교 관리자: 학교 코드, 학교 설정, 교사 계정 관리. 대상 학교는 항상 로그인 정보에서 가져온다. */
 @RestController
 @RequestMapping("/api/v1/admin")
 class SchoolAdminController {
@@ -47,24 +47,34 @@ class SchoolAdminController {
 		return schools.reissueCode(CurrentAccount.from(jwt).schoolId());
 	}
 
-	@GetMapping("/teachers")
-	List<AccountView> teachers(@AuthenticationPrincipal Jwt jwt) {
-		return accounts.list(CurrentAccount.from(jwt).schoolId(), Role.TEACHER);
+	@GetMapping("/settings")
+	SchoolSettings settings(@AuthenticationPrincipal Jwt jwt) {
+		return schools.settings(CurrentAccount.from(jwt).schoolId());
 	}
 
-	@PostMapping("/teachers")
+	@PutMapping("/settings")
+	SchoolSettings updateSettings(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SchoolSettings request) {
+		return schools.updateSettings(CurrentAccount.from(jwt).schoolId(), request);
+	}
+
+	@GetMapping("/accounts")
+	List<AccountView> accounts(@AuthenticationPrincipal Jwt jwt) {
+		return accounts.list(CurrentAccount.from(jwt).schoolId());
+	}
+
+	@PostMapping("/accounts")
 	@ResponseStatus(HttpStatus.CREATED)
-	AccountService.Issued createTeacher(@AuthenticationPrincipal Jwt jwt,
-			@Valid @RequestBody AccountRequests.Create request) {
-		return accounts.create(CurrentAccount.from(jwt).schoolId(), Role.TEACHER, request.loginId(), request.name());
+	AccountService.Issued createTeacherAccount(@AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody AccountRequests.CreateForTeacher request) {
+		return accounts.createForTeacher(CurrentAccount.from(jwt).schoolId(), request.teacherId(), request.loginId());
 	}
 
-	@PostMapping("/teachers/{accountId}/password-reset")
+	@PostMapping("/accounts/{accountId}/password-reset")
 	AccountService.Issued resetPassword(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID accountId) {
 		return accounts.resetPassword(CurrentAccount.from(jwt).schoolId(), Role.TEACHER, accountId);
 	}
 
-	@PutMapping("/teachers/{accountId}/active")
+	@PutMapping("/accounts/{accountId}/active")
 	AccountView setActive(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID accountId,
 			@Valid @RequestBody AccountRequests.SetActive request) {
 		return accounts.setActive(CurrentAccount.from(jwt).schoolId(), Role.TEACHER, accountId, request.active());

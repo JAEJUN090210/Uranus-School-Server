@@ -33,7 +33,7 @@ class AccountManagementTests {
 		TestSchool second = api.newSchool();
 		String teacherId = api.newTeacher(first, "teacher").body().path("account").path("id").asString();
 
-		assertThat(api.post("/admin/teachers/" + teacherId + "/password-reset", second.adminToken(), null).status())
+		assertThat(api.post("/admin/accounts/" + teacherId + "/password-reset", second.adminToken(), null).status())
 			.isEqualTo(404);
 		assertThat(api.get("/admin/teachers", second.adminToken()).body().size()).isZero();
 		assertThat(api.get("/admin/teachers", first.adminToken()).body().size()).isEqualTo(1);
@@ -55,7 +55,7 @@ class AccountManagementTests {
 		TestSchool school = api.newSchool();
 		String adminId = api.get("/auth/me", school.adminToken()).text("id");
 
-		assertThat(api.post("/admin/teachers/" + adminId + "/password-reset", school.adminToken(), null).status())
+		assertThat(api.post("/admin/accounts/" + adminId + "/password-reset", school.adminToken(), null).status())
 			.isEqualTo(404);
 	}
 
@@ -63,7 +63,7 @@ class AccountManagementTests {
 	void deactivatedTeacherIsLoggedOutUntilReactivated() {
 		TestSchool school = api.newSchool();
 		Response teacher = api.newTeacher(school, "teacher");
-		String path = "/admin/teachers/" + teacher.body().path("account").path("id").asString() + "/active";
+		String path = "/admin/accounts/" + teacher.body().path("account").path("id").asString() + "/active";
 		Response session = api.activate(school.code(), "teacher", teacher.text("temporaryPassword"));
 
 		assertThat(api.call(HttpMethod.PUT, path, school.adminToken(), Map.of("active", false)).status()).isEqualTo(200);
@@ -90,7 +90,8 @@ class AccountManagementTests {
 	void invalidInputReportsTheField() {
 		TestSchool school = api.newSchool();
 
-		Response response = api.post("/admin/teachers", school.adminToken(), Map.of("loginId", "한글", "name", "김교사"));
+		Response response = api.post("/admin/accounts", school.adminToken(),
+				Map.of("teacherId", school.id(), "loginId", "한글"));
 
 		assertThat(response.status()).isEqualTo(400);
 		assertThat(response.body().path("fields").has("loginId")).isTrue();
