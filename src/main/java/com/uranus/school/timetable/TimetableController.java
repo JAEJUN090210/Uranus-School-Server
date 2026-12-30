@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -70,7 +71,8 @@ class TimetableController {
 	record Moves(@NotEmpty @Size(max = 20) List<@Valid @NotNull Move> moves) {
 	}
 
-	record Publish(@NotNull(message = "적용 시작일을 선택해 주세요.") LocalDate effectiveFrom) {
+	/** cancelChanges는 이전 시간표의 보강이 취소되는 것을 확인했다는 뜻이다. */
+	record Publish(@NotNull(message = "적용 시작일을 선택해 주세요.") LocalDate effectiveFrom, Boolean cancelChanges) {
 	}
 
 	@GetMapping("/terms/{termId}/timetable-check")
@@ -143,12 +145,13 @@ class TimetableController {
 
 	@PostMapping("/timetables/{id}/publication")
 	Timetable publish(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @Valid @RequestBody Publish request) {
-		return scope.call(() -> service.publish(schoolId(jwt), id, request.effectiveFrom()));
+		return scope.call(() -> service.publish(schoolId(jwt), id, request.effectiveFrom(),
+				Boolean.TRUE.equals(request.cancelChanges())));
 	}
 
 	@DeleteMapping("/timetables/{id}/publication")
-	Timetable unpublish(@PathVariable UUID id) {
-		return scope.call(() -> service.unpublish(id));
+	Timetable unpublish(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean cancelChanges) {
+		return scope.call(() -> service.unpublish(id, cancelChanges));
 	}
 
 	private static UUID schoolId(Jwt jwt) {

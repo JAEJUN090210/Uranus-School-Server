@@ -33,6 +33,12 @@ public class ApiException extends RuntimeException {
 		return new ApiException(code, code.message, Map.of("issues", issues));
 	}
 
+	/** 같은 시간에 수업하는 학급을 함께 알려준다. */
+	public static ApiException teacherBusy(String classes) {
+		return new ApiException(ErrorCode.TEACHER_BUSY, "같은 시간에 " + classes + " 수업이 있는 교사입니다.",
+				Map.of("classes", classes));
+	}
+
 	Map<String, Object> properties() {
 		return properties;
 	}

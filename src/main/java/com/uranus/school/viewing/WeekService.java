@@ -18,6 +18,7 @@ import com.uranus.school.masterdata.Schedule;
 import com.uranus.school.masterdata.Schedule.Period;
 import com.uranus.school.masterdata.TermRepository;
 import com.uranus.school.viewing.ViewingRepository.Applied;
+import com.uranus.school.viewing.ViewingRepository.DayLessons;
 import com.uranus.school.viewing.WeekTimetable.Day;
 import com.uranus.school.viewing.WeekTimetable.Lesson;
 
@@ -64,19 +65,18 @@ class WeekService {
 		if (!termIds.isEmpty() && !viewing.exists(target, termIds)) {
 			throw new ApiException(ErrorCode.NOT_FOUND);
 		}
-		Map<UUID, Map<Integer, List<Lesson>>> lessons = new HashMap<>();
+		Map<LocalDate, DayLessons> lessons = viewing.lessons(monday, monday.plusDays(DAYS - 1), target, withLabel);
 		Map<UUID, Schedule> schedules = new HashMap<>();
 		return new WeekTimetable(Stream.iterate(monday, day -> day.plusDays(1)).limit(DAYS).map(day -> {
 			Applied item = applied.get(day);
 			if (item == null || item.timetableId() == null) {
-				return new Day(day, item != null, null, List.of(), List.of());
+				return new Day(day, item != null, null, List.of(), List.of(), List.of());
 			}
-			List<Lesson> today = lessons
-				.computeIfAbsent(item.timetableId(), id -> viewing.lessons(id, target, withLabel))
-				.getOrDefault(day.getDayOfWeek().getValue(), List.of());
+			DayLessons today = lessons.getOrDefault(day, DayLessons.NONE);
 			Schedule schedule = schedules.computeIfAbsent(item.termId(), terms::schedule);
-			return new Day(day, true, item.publishedAt(), periods(schedule, target, day.getDayOfWeek().getValue(), today),
-					today);
+			return new Day(day, true, item.publishedAt(),
+					periods(schedule, target, day.getDayOfWeek().getValue(), today.lessons()), today.lessons(),
+					today.removed());
 		}).toList());
 	}
 

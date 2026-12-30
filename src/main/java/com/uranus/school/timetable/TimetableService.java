@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import com.uranus.school.change.TimetableReplacement;
 import com.uranus.school.common.ApiException;
 import com.uranus.school.common.ErrorCode;
 import com.uranus.school.excel.ExcelWriter;
@@ -47,9 +48,11 @@ class TimetableService {
 
 	private final TimetableExcel excel;
 
+	private final TimetableReplacement replacement;
+
 	TimetableService(TermRepository terms, LessonRepository lessons, TeacherRepository teachers,
 			TimetableRepository timetables, GenerationQueue queue, ConditionsLoader conditions,
-			TimetableExcel excel) {
+			TimetableExcel excel, TimetableReplacement replacement) {
 		this.terms = terms;
 		this.lessons = lessons;
 		this.teachers = teachers;
@@ -57,6 +60,7 @@ class TimetableService {
 		this.queue = queue;
 		this.conditions = conditions;
 		this.excel = excel;
+		this.replacement = replacement;
 	}
 
 	List<Timetable> list(UUID termId) {
@@ -211,7 +215,8 @@ class TimetableService {
 		return TimetableChecker.options(units, moving, conditions.load(schoolId, timetable.termId()));
 	}
 
-	Timetable publish(UUID schoolId, UUID id, LocalDate effectiveFrom) {
+	/** cancelChanges가 false이면, 취소될 보강이 있을 때 목록을 알리고 공개하지 않는다. */
+	Timetable publish(UUID schoolId, UUID id, LocalDate effectiveFrom, boolean cancelChanges) {
 		UUID termId = require(id).termId();
 		Term term = terms.findForUpdate(termId).orElseThrow();
 		requireEditable(id);
@@ -228,16 +233,19 @@ class TimetableService {
 			throw ApiException.withIssues(ErrorCode.NOT_PUBLISHABLE, violations);
 		}
 		timetables.publish(id, termId, effectiveFrom);
+		replacement.cancelOrphans(termId, effectiveFrom, cancelChanges);
 		return require(id);
 	}
 
 	/** 아직 적용되지 않은 시간표만 공개를 취소할 수 있다. */
-	Timetable unpublish(UUID id) {
+	Timetable unpublish(UUID id, boolean cancelChanges) {
+		terms.findForUpdate(require(id).termId());
 		Timetable timetable = requireForUpdate(id);
 		if (timetable.effectiveFrom() == null || !timetable.effectiveFrom().isAfter(LocalDate.now(CLOCK))) {
 			throw ApiException.invalid("이미 적용된 시간표는 공개를 취소할 수 없습니다.");
 		}
 		timetables.unpublish(id);
+		replacement.cancelOrphans(timetable.termId(), timetable.effectiveFrom(), cancelChanges);
 		return require(id);
 	}
 
