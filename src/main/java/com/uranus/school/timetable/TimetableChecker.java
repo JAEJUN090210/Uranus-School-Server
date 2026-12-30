@@ -13,6 +13,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.uranus.school.masterdata.Slot;
 import com.uranus.school.timetable.Issue.Type;
@@ -103,39 +104,84 @@ final class TimetableChecker {
 		return issues;
 	}
 
-	/**
-	 * 수업을 놓을 수 있는 자리인지 확인한 결과.
-	 *
-	 * @param conflictingBlockIds 이 자리에서 학급, 교사, 교실이 겹치는 수업
-	 */
-	record Option(Slot slot, Set<Type> problems, List<UUID> conflictingBlockIds) {
+	/** 수업을 놓을 시작 위치. */
+	record Move(UUID blockId, Slot slot) {
 	}
 
-	/** 학급의 일과 안에 있는 모든 자리에 대해, 수업을 옮기면 생기는 문제를 알려준다. */
+	/**
+	 * 수업을 어떤 자리로 옮길 때 할 일과 그 결과.
+	 *
+	 * @param moves 그 자리로 옮기려면 함께 저장할 이동. 맞바꿀 수 있으면 그 자리에 있던 수업도 들어 있다.
+	 * @param problems 옮긴 수업에 생기는 문제. 있으면 공개할 수 없다.
+	 * @param warnings 옮긴 수업에 생기는, 공개할 수는 있는 문제
+	 * @param conflictingBlockIds 옮긴 뒤에 학급, 교사, 교실이 겹치는 다른 수업
+	 */
+	record Option(Slot slot, List<Move> moves, Set<Type> problems, Set<Type> warnings,
+			List<UUID> conflictingBlockIds) {
+	}
+
+	/** 학급의 일과 안에 있는 모든 자리에 대해, 수업을 옮기면 어떻게 되는지 알려준다. */
 	static List<Option> options(List<Unit> units, Unit moving, Conditions conditions) {
-		List<Unit> others = units.stream()
-			.filter(unit -> unit.at() != null && !unit.id().equals(moving.id()) && sharesResource(unit, moving))
-			.toList();
+		List<Unit> others = units.stream().filter(unit -> unit.at() != null && !unit.id().equals(moving.id())).toList();
 		List<Option> options = new ArrayList<>();
 		for (int day = 1; day <= DAYS; day++) {
 			int currentDay = day;
 			int last = moving.classIds().stream().mapToInt(id -> conditions.periods(id, currentDay)).min().orElse(0);
 			for (int period = 1; period + moving.length() - 1 <= last; period++) {
 				Unit moved = moving.at(new Slot(day, period));
-				List<Unit> together = new ArrayList<>(others);
-				together.add(moved);
-				Set<Type> problems = EnumSet.noneOf(Type.class);
-				violations(together, conditions).stream()
-					.filter(issue -> issue.blockIds().contains(moved.id()))
-					.forEach(issue -> problems.add(issue.type()));
-				options.add(new Option(moved.at(), problems,
-						others.stream()
-							.filter(unit -> !Collections.disjoint(unit.slots(), moved.slots()))
-							.map(Unit::id)
-							.toList()));
+				List<Unit> changed = new ArrayList<>(swapped(others, moving, moved));
+				changed.addFirst(moved);
+				options.add(option(moved.at(), changed, others, conditions));
 			}
 		}
 		return options;
+	}
+
+	/** 옮길 자리에 있는 같은 학급의 수업을 원래 자리로 보낸다. 맞바꿀 수 없으면 비어 있다. */
+	private static List<Unit> swapped(List<Unit> others, Unit moving, Unit moved) {
+		if (moving.at() == null || overlaps(moving, moved)) {
+			return List.of();
+		}
+		List<Unit> occupants = others.stream()
+			.filter(unit -> !Collections.disjoint(unit.classIds(), moving.classIds()) && overlaps(unit, moved))
+			.toList();
+		boolean movable = occupants.stream()
+			.allMatch(unit -> !unit.pinned() && unit.fixedAt() == null && moved.slots().containsAll(unit.slots()));
+		return !movable ? List.of()
+				: occupants.stream()
+					.map(unit -> unit.at(new Slot(moving.at().day(),
+							moving.at().period() + unit.at().period() - moved.at().period())))
+					.toList();
+	}
+
+	private static Option option(Slot slot, List<Unit> changed, List<Unit> others, Conditions conditions) {
+		Set<UUID> ids = changed.stream().map(Unit::id).collect(Collectors.toSet());
+		List<Unit> related = others.stream()
+			.filter(unit -> !ids.contains(unit.id()) && changed.stream().anyMatch(moved -> sharesResource(unit, moved)))
+			.toList();
+		List<Unit> together = new ArrayList<>(related);
+		together.addAll(changed);
+		Set<Type> warnings = types(warnings(together), ids);
+		warnings.retainAll(Set.of(Type.SUBJECT_REPEATED_IN_DAY));
+		return new Option(slot, changed.stream().map(unit -> new Move(unit.id(), unit.at())).toList(),
+				types(violations(together, conditions), ids), warnings,
+				related.stream()
+					.filter(unit -> changed.stream()
+						.anyMatch(moved -> overlaps(unit, moved) && sharesResource(unit, moved)))
+					.map(Unit::id)
+					.toList());
+	}
+
+	private static Set<Type> types(List<Issue> issues, Set<UUID> blockIds) {
+		Set<Type> types = EnumSet.noneOf(Type.class);
+		issues.stream()
+			.filter(issue -> !Collections.disjoint(issue.blockIds(), blockIds))
+			.forEach(issue -> types.add(issue.type()));
+		return types;
+	}
+
+	private static boolean overlaps(Unit a, Unit b) {
+		return !Collections.disjoint(a.slots(), b.slots());
 	}
 
 	private static boolean sharesResource(Unit a, Unit b) {

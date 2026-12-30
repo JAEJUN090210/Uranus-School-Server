@@ -100,6 +100,34 @@ class TimetableTests {
 	}
 
 	@Test
+	void swapsLessonsTogetherOrNotAtAll() {
+		String id = generate("초안", Map.of());
+		JsonNode detail = await(id, "DONE");
+		JsonNode first = block(detail, 0, 1);
+		JsonNode second = block(detail, 0, 2);
+		JsonNode option = get("/timetables/" + id + "/blocks/" + first.path("id").asString() + "/options").valueStream()
+			.filter(item -> slot(item.path("slot")).equals(slot(second)))
+			.findFirst()
+			.orElseThrow();
+		assertThat(option.path("moves").size()).isEqualTo(2);
+		assertThat(option.path("problems").size()).isZero();
+
+		List<Map<String, Object>> moves = new ArrayList<>();
+		option.path("moves")
+			.forEach(move -> moves.add(Map.of("blockId", move.path("blockId").asString(), "slot",
+					slot(move.path("slot")), "pinned", false)));
+		JsonNode swapped = moveAll(id, moves).body();
+		assertThat(slot(block(swapped, 0, 1))).isEqualTo(slot(second));
+		assertThat(slot(block(swapped, 0, 2))).isEqualTo(slot(first));
+		assertThat(swapped.path("violations").size()).isZero();
+
+		Map<String, Object> unknown = Map.of("blockId", UUID.randomUUID(), "slot", slot(first), "pinned", false);
+		Map<String, Object> back = Map.of("blockId", first.path("id").asString(), "slot", slot(first), "pinned", false);
+		assertThat(moveAll(id, List.of(back, unknown)).status()).isEqualTo(404);
+		assertThat(slots(get("/timetables/" + id))).as("하나라도 옮길 수 없으면 모두 그대로 둔다").isEqualTo(slots(swapped));
+	}
+
+	@Test
 	void keepsPinnedLessonsWhenGeneratingAgain() {
 		String id = generate("처음", Map.of());
 		JsonNode block = block(await(id, "DONE"), 0, 0);
@@ -214,8 +242,11 @@ class TimetableTests {
 	}
 
 	private Response move(String id, JsonNode block, Map<String, Integer> slot, boolean pinned) {
-		return call(HttpMethod.PUT, "/timetables/" + id + "/blocks/" + block.path("id").asString(),
-				Map.of("slot", slot, "pinned", pinned));
+		return moveAll(id, List.of(Map.of("blockId", block.path("id").asString(), "slot", slot, "pinned", pinned)));
+	}
+
+	private Response moveAll(String id, List<Map<String, Object>> moves) {
+		return call(HttpMethod.PUT, "/timetables/" + id + "/blocks", Map.of("moves", moves));
 	}
 
 	private Response publish(String id, String effectiveFrom) {
