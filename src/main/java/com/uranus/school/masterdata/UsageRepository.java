@@ -81,6 +81,8 @@ class UsageRepository {
 				(select grade || '-' || number || ' 학급' from school_class where term_id = :id order by grade, number)
 				union all
 				(select '시간표 ' || name from timetable where term_id = :id order by name)
+				union all
+				(select '공지 ' || title from notice where term_id = :id order by created_at)
 				""");
 	}
 

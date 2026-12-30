@@ -46,7 +46,7 @@ class WeekService {
 
 	/** 고를 수 있는 학급. 방학에는 다가올 학기의 학급을 보여준다. */
 	List<ClassName> classes() {
-		return viewing.nearestTerm(LocalDate.now(CLOCK))
+		return terms.nearest(LocalDate.now(CLOCK))
 			.map(terms::classes)
 			.orElse(List.of())
 			.stream()

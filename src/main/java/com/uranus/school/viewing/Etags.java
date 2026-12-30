@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * 앱은 시간표가 바뀌었는지 가볍게 확인할 수 있다.
  */
 @Component
-class Etags {
+public class Etags {
 
 	private final JsonMapper json;
 
@@ -23,7 +23,7 @@ class Etags {
 		this.json = json;
 	}
 
-	<T> ResponseEntity<T> respond(T body) {
+	public <T> ResponseEntity<T> respond(T body) {
 		return ResponseEntity.ok()
 			.cacheControl(CacheControl.noCache().cachePrivate())
 			.eTag(hash(json.writeValueAsBytes(body)))

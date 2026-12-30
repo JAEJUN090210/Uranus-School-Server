@@ -49,16 +49,6 @@ class ViewingRepository {
 				""").param("from", from).param("to", to).query(Applied.class).list();
 	}
 
-	/** 그 날이 속한 학기, 없으면 다가올 학기, 그것도 없으면 가장 최근 학기. */
-	Optional<UUID> nearestTerm(LocalDate date) {
-		return jdbc.sql("""
-				select id from term
-				order by case when :date between starts_on and ends_on then 0 when starts_on > :date then 1 else 2 end,
-				         abs(starts_on - :date)
-				limit 1
-				""").param("date", date).query(UUID.class).optional();
-	}
-
 	record Teacher(UUID id, String name) {
 	}
 

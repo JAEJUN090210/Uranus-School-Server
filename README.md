@@ -34,7 +34,7 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 |---|---|---|
 | `/api/v1/auth` | 모두 | 로그인, 토큰 갱신, 로그아웃, 내 정보, 비밀번호 변경 |
 | `/api/v1/operator/schools` | 운영자 | 학교 등록, 학교 관리자 계정 발급·초기화·비활성화 |
-| `/api/v1/student/school`, `/timetable` | 학생 (로그인 없음) | 학교 이름과 학급 목록, 학급의 주간 시간표 |
+| `/api/v1/student/school`, `/timetable`, `/notices` | 학생 (로그인 없음) | 학교 이름과 학급 목록, 학급의 주간 시간표, 우리 반 공지 |
 | `/api/v1/teacher/directory`, `/timetable` | 교사, 학교 관리자 | 볼 수 있는 학급·교사·교실 목록, 본인·학급·교사·교실의 주간 시간표 |
 | `/api/v1/admin/school`, `/settings`, `/accounts` | 학교 관리자 | 학교 코드 재발급, 학교 설정, 교사 계정 발급·초기화·비활성화 |
 | `/api/v1/admin/subjects`, `/rooms`, `/teachers` | 학교 관리자 | 과목, 교실, 교사 (학기가 바뀌어도 그대로 사용) |
@@ -44,6 +44,8 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | `/api/v1/admin/substitutions` | 학교 관리자 | 보강 배정, 변경, 취소 |
 | `/api/v1/teacher/substitutions` | 교사 | 자신이 빠지거나 대신하는 보강과 사유 |
 | `/api/v1/teacher/swaps` | 교사 | 바꿀 수 있는 수업(`/options`), 교체 요청, 수락(`/acceptance`), 거절(`/rejection`), 요청 취소(`/withdrawal`) |
+| `/api/v1/teacher/notices` | 교사, 학교 관리자 | 공지 조회, 작성, 수정, 삭제 |
+| `/api/v1/admin/notices/{id}/pin` | 학교 관리자 | 공지 고정과 해제 |
 | `/api/v1/admin/swaps` | 학교 관리자 | 교체 승인(`/approval`), 반려(`/return`), 반영한 교체 되돌리기(`/cancellation`) |
 | `/api/v1/admin/terms/{id}/excel` | 학교 관리자 | 기초 자료 양식 내려받기(GET)와 올리기(POST) |
 | `/api/v1/admin/accounts/excel` | 학교 관리자 | 교사 계정 일괄 발급 양식(GET)과 발급(POST) |
@@ -88,6 +90,14 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 - 상태는 `PEER_PENDING`(상대 확인 대기) → `ADMIN_PENDING`(관리자 승인 대기) → `APPLIED`(반영됨)이며, 학교 설정이 상대 교사만 승인하는 방식이면 수락할 때 바로 반영합니다. 그 밖에 `REJECTED`(거절), `RETURNED`(반려), `CANCELLED`(취소), `EXPIRED`(만료)가 있습니다.
 - 만료는 저장하지 않고 조회할 때 `expiresAt`으로 판단합니다.
 - 반영하기 직전에 다시 검사합니다. 그사이 시간표가 바뀌어 겹치면 오류 대신 `CANCELLED`인 요청을 반환하고 `note`에 이유를 적습니다. 앱은 응답의 `status`를 확인해야 합니다.
+
+## 공지사항
+
+- 공지는 쓴 때의 학기에 속하며, 조회하면 이번 학기의 공지를 모두 보여줍니다. 방학에는 다가올 학기를 씁니다. 고정한 것이 먼저이고 그다음은 최신순입니다.
+- 대상은 학교 전체(`wholeSchool`)이거나 `targets`의 학년과 반입니다. `number`가 `null`이면 그 학년 전체입니다. 학교 전체는 관리자만 고를 수 있습니다.
+- 쓴 사람만 고칠 수 있고, 쓴 사람과 관리자가 지울 수 있습니다. 고치면 `editedAt`에 시각이 남습니다. 고정은 관리자만 3개까지 할 수 있으며 수정으로 치지 않습니다.
+- 내용은 줄바꿈이 있는 글자 그대로입니다. 주소를 링크로 바꾸는 것은 앱이 합니다.
+- 학생에게 보내는 작성자 이름은 학교 설정에 따라 가리거나 `null`로 보냅니다. 읽었는지는 서버에 저장하지 않습니다.
 
 ## 엑셀
 

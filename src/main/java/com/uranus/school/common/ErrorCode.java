@@ -31,6 +31,8 @@ public enum ErrorCode {
 	TEACHER_UNAVAILABLE(HttpStatus.CONFLICT, "그 시간에 수업할 수 없는 교사입니다."),
 	NOT_SWAPPABLE(HttpStatus.CONFLICT, "두 수업을 교체할 수 없습니다."),
 	SWAP_CLOSED(HttpStatus.CONFLICT, "이미 처리되었거나 기한이 지난 요청입니다."),
+	PIN_LIMIT(HttpStatus.CONFLICT, "공지는 3개까지 고정할 수 있습니다. 다른 공지의 고정을 먼저 풀어 주세요."),
+	NO_TERM(HttpStatus.CONFLICT, "학기를 먼저 등록해 주세요."),
 	LOGIN_ID_TAKEN(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
 	SCHOOL_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "학교 코드를 다시 확인해 주세요."),
 	TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "학교 코드를 여러 번 틀려 잠시 제한되었습니다. 잠시 후 다시 시도해 주세요."),
