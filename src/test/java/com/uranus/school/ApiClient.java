@@ -1,0 +1,104 @@
+package com.uranus.school;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+/** 실제 앱처럼 HTTP API만 사용해 테스트 상황을 만든다. */
+public class ApiClient {
+
+	public static final String OPERATOR_TEMPORARY_PASSWORD = "Operator-temp-1";
+
+	public static final String PASSWORD = "Changed-pass-1";
+
+	private final MockMvc mockMvc;
+
+	private final JsonMapper json;
+
+	private String operatorToken;
+
+	ApiClient(MockMvc mockMvc, JsonMapper json) {
+		this.mockMvc = mockMvc;
+		this.json = json;
+	}
+
+	public record Response(int status, JsonNode body) {
+
+		public String text(String field) {
+			return body.path(field).asString();
+		}
+
+	}
+
+	public record TestSchool(String id, String code, String adminToken) {
+	}
+
+	public Response call(HttpMethod method, String path, String accessToken, Map<String, ?> body) {
+		try {
+			var request = MockMvcRequestBuilders.request(method, "/api/v1" + path);
+			if (accessToken != null) {
+				request.header("Authorization", "Bearer " + accessToken);
+			}
+			if (body != null) {
+				request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
+			}
+			var response = mockMvc.perform(request).andReturn().getResponse();
+			String content = response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+			return new Response(response.getStatus(), content.isEmpty() ? json.createObjectNode() : json.readTree(content));
+		}
+		catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	public Response get(String path, String accessToken) {
+		return call(HttpMethod.GET, path, accessToken, null);
+	}
+
+	public Response post(String path, String accessToken, Map<String, ?> body) {
+		return call(HttpMethod.POST, path, accessToken, body);
+	}
+
+	public Response login(String schoolCode, String loginId, String password) {
+		Map<String, String> body = new HashMap<>(Map.of("loginId", loginId, "password", password));
+		if (schoolCode != null) {
+			body.put("schoolCode", schoolCode);
+		}
+		return post("/auth/login", null, body);
+	}
+
+	/** 임시 비밀번호로 로그인하고 PASSWORD로 바꾼 뒤의 토큰 응답. */
+	public Response activate(String schoolCode, String loginId, String temporaryPassword) {
+		String token = login(schoolCode, loginId, temporaryPassword).text("accessToken");
+		return post("/auth/password", token, Map.of("currentPassword", temporaryPassword, "newPassword", PASSWORD));
+	}
+
+	public synchronized String operatorToken() {
+		if (operatorToken == null) {
+			operatorToken = activate(null, "operator", OPERATOR_TEMPORARY_PASSWORD).text("accessToken");
+		}
+		return operatorToken;
+	}
+
+	/** 관리자 아이디가 admin인 새 학교. */
+	public TestSchool newSchool() {
+		Response school = post("/operator/schools", operatorToken(), Map.of("name", "학교 " + UUID.randomUUID()));
+		Response admin = post("/operator/schools/" + school.text("id") + "/admins", operatorToken(),
+				Map.of("loginId", "admin", "name", "관리자"));
+		Response tokens = activate(school.text("code"), "admin", admin.text("temporaryPassword"));
+		return new TestSchool(school.text("id"), school.text("code"), tokens.text("accessToken"));
+	}
+
+	public Response newTeacher(TestSchool school, String loginId) {
+		return post("/admin/teachers", school.adminToken(), Map.of("loginId", loginId, "name", "김교사"));
+	}
+
+}
