@@ -73,7 +73,7 @@ class ViewingTests {
 						List.of(fixed(3, 1))));
 		create(term + "/lessons", Map.of("classIds", List.of(first), "blocks", List.of(1), "sections",
 				List.of(section(science, lab, kim)), "fixedSlots", List.of()));
-		timetable = generate();
+		timetable = api.generate(school, term);
 		moveScience(timetable, 2);
 		publish(timetable, TERM_START);
 	}
@@ -245,29 +245,6 @@ class ViewingTests {
 		Response moved = call(HttpMethod.PUT, "/timetables/" + id + "/blocks", Map.of("moves", List.of(Map.of("blockId",
 				block.path("id").asString(), "slot", Map.of("day", day, "period", 1), "pinned", false))));
 		assertThat(moved.body().path("violations").size()).as(moved.body().toString()).isZero();
-	}
-
-	private String generate() {
-		Response response = call(HttpMethod.POST, term + "/timetables", Map.of("name", "초안", "minutes", 1));
-		assertThat(response.status()).as(response.body().toString()).isEqualTo(202);
-		String id = response.text("id");
-		call(HttpMethod.POST, "/timetables/" + id + "/stop", null);
-		for (int i = 0; i < 300; i++) {
-			String status = get("/timetables/" + id).path("timetable").path("status").asString();
-			if (status.equals("DONE")) {
-				return id;
-			}
-			if (status.equals("CANCELLED")) {
-				return generate();
-			}
-			try {
-				Thread.sleep(100);
-			}
-			catch (InterruptedException ex) {
-				throw new IllegalStateException(ex);
-			}
-		}
-		throw new AssertionError("자동 편성이 끝나지 않았습니다.");
 	}
 
 	private void publish(String id, String date) {
