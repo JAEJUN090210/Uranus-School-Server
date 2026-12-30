@@ -10,7 +10,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** 실제 앱처럼 HTTP API만 사용해 테스트 상황을 만든다. */
@@ -58,6 +60,36 @@ public class ApiClient {
 		catch (Exception ex) {
 			throw new IllegalStateException(ex);
 		}
+	}
+
+	/** 파일을 올리고 응답 본문을 그대로 반환한다. */
+	public FileResponse upload(String path, String accessToken, byte[] file) {
+		return file(MockMvcRequestBuilders.multipart("/api/v1" + path)
+			.file(new MockMultipartFile("file", "upload.xlsx", null, file)), accessToken);
+	}
+
+	public FileResponse download(String path, String accessToken) {
+		return file(MockMvcRequestBuilders.get("/api/v1" + path), accessToken);
+	}
+
+	private FileResponse file(AbstractMockHttpServletRequestBuilder<?> request, String accessToken) {
+		try {
+			var response = mockMvc.perform(request.header("Authorization", "Bearer " + accessToken))
+				.andReturn()
+				.getResponse();
+			return new FileResponse(response.getStatus(), response.getContentAsByteArray());
+		}
+		catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	public record FileResponse(int status, byte[] content) {
+
+		public JsonNode json() {
+			return JsonMapper.shared().readTree(content);
+		}
+
 	}
 
 	public Response get(String path, String accessToken) {

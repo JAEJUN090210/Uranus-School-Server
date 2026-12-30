@@ -123,7 +123,12 @@ class TermService {
 		}
 	}
 
-	private void validate(UUID termId, Lesson.Input input) {
+	/** 저장하기 전에 수업의 규칙을 검사한다. */
+	void validate(UUID termId, Lesson.Input input) {
+		if ((input.classIds().size() > 1 || input.sections().size() > 1)
+				&& (input.name() == null || input.name().isBlank())) {
+			throw ApiException.invalid("이동수업 묶음의 이름을 입력해 주세요.");
+		}
 		if (hasDuplicates(input.classIds())) {
 			throw ApiException.invalid("같은 학급을 두 번 선택했습니다.");
 		}

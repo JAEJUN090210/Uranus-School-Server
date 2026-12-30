@@ -21,10 +21,10 @@ public class TeacherRepository {
 		this.jdbc = jdbc;
 	}
 
-	private record Row(UUID id, String name, boolean active, UUID accountId) {
+	private record Row(UUID id, String name, String label, boolean active, UUID accountId) {
 
 		Teacher with(List<UUID> subjectIds) {
-			return new Teacher(id, name, active, accountId, subjectIds);
+			return new Teacher(id, name, label, active, accountId, subjectIds);
 		}
 
 	}
@@ -38,7 +38,7 @@ public class TeacherRepository {
 			subjects.computeIfAbsent(rs.getObject(1, UUID.class), id -> new ArrayList<>())
 				.add(rs.getObject(2, UUID.class));
 		});
-		return jdbc.sql("select id, name, active, account_id from teacher order by name, id")
+		return jdbc.sql("select id, name, label, active, account_id from teacher order by name, label, id")
 			.query(Row.class)
 			.stream()
 			.map(row -> row.with(subjects.getOrDefault(row.id(), List.of())))
@@ -46,7 +46,7 @@ public class TeacherRepository {
 	}
 
 	public Optional<Teacher> findForUpdate(UUID id) {
-		return jdbc.sql("select id, name, active, account_id from teacher where id = :id for update")
+		return jdbc.sql("select id, name, label, active, account_id from teacher where id = :id for update")
 			.param("id", id)
 			.query(Row.class)
 			.optional()
@@ -57,8 +57,9 @@ public class TeacherRepository {
 	}
 
 	UUID insert(Teacher.Input input) {
-		UUID id = jdbc.sql("insert into teacher (name, active) values (:name, :active) returning id")
+		UUID id = jdbc.sql("insert into teacher (name, label, active) values (:name, cast(:label as text), :active) returning id")
 			.param("name", input.name().strip())
+			.param("label", label(input))
 			.param("active", input.active())
 			.query(UUID.class)
 			.single();
@@ -67,12 +68,17 @@ public class TeacherRepository {
 	}
 
 	void update(UUID id, Teacher.Input input) {
-		jdbc.sql("update teacher set name = :name, active = :active where id = :id")
+		jdbc.sql("update teacher set name = :name, label = cast(:label as text), active = :active where id = :id")
 			.param("id", id)
 			.param("name", input.name().strip())
+			.param("label", label(input))
 			.param("active", input.active())
 			.update();
 		replaceSubjects(id, input.subjectIds());
+	}
+
+	private static String label(Teacher.Input input) {
+		return input.label() == null || input.label().isBlank() ? null : input.label().strip();
 	}
 
 	private void replaceSubjects(UUID id, List<UUID> subjectIds) {

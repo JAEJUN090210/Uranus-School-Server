@@ -39,12 +39,22 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | `/api/v1/admin/terms` | 학교 관리자 | 학기와 학기별 일과(`/schedule`), 학급(`/classes`), 교사 조건(`/teacher-conditions`), 수업(`/lessons`) |
 | `/api/v1/admin/terms/{id}/timetable-check`, `/timetables` | 학교 관리자 | 편성 전 자료 검사, 자동 편성 시작, 시간표 목록 |
 | `/api/v1/admin/timetables/{id}` | 학교 관리자 | 결과 확인, 중지(`/stop`), 복사(`/copy`), 수업 이동(`/blocks`), 공개(`/publication`) |
+| `/api/v1/admin/terms/{id}/excel` | 학교 관리자 | 기초 자료 양식 내려받기(GET)와 올리기(POST) |
+| `/api/v1/admin/accounts/excel` | 학교 관리자 | 교사 계정 일괄 발급 양식(GET)과 발급(POST) |
+| `/api/v1/admin/timetables/{id}/excel` | 학교 관리자 | 학급별, 교사별, 전체 교사 시간표 내려받기 |
 
 - 교사와 학교 관리자는 `schoolCode`를 함께 보내 로그인하고, 운영자는 `schoolCode` 없이 로그인합니다.
 - 갱신 토큰은 한 번만 쓸 수 있습니다. 이미 쓴 토큰을 다시 보내면 세션이 끝나므로, 앱은 갱신 요청을 동시에 보내지 않아야 합니다.
 - 요일은 1(월)~5(금)로 표시합니다. 수업의 `blocks`는 주당 시수를 나누는 방식이며, `[2, 1]`은 2시간 연속 한 번과 1시간 한 번입니다.
 - 학급 수업과 이동수업 묶음은 모두 `lessons`로 다룹니다. 이동수업 묶음은 학급과 `sections`(분반)가 여러 개입니다.
 - 오류 응답의 `code` 값으로 오류 종류를 구분합니다.
+
+## 엑셀
+
+- 파일은 `multipart/form-data`의 `file`로 올리며 최대 5MB입니다.
+- 오류가 하나라도 있으면 아무것도 저장하지 않고 `EXCEL_INVALID`와 함께 `issues`(시트, 행, 열, 이유)를 반환합니다.
+- 이름이 같은 자료는 수정하고 없으면 추가하며, 파일에 없는 자료는 삭제하지 않습니다.
+- 계정 발급 응답에 담긴 임시 비밀번호는 다시 받을 수 없습니다.
 
 ## 자동 편성
 
