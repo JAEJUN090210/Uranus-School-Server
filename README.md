@@ -43,6 +43,8 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | `/api/v1/admin/timetables/{id}` | 학교 관리자 | 결과 확인, 중지(`/stop`), 복사(`/copy`), 수업 옮기기와 맞바꾸기(`/blocks`), 공개(`/publication`) |
 | `/api/v1/admin/substitutions` | 학교 관리자 | 보강 배정, 변경, 취소 |
 | `/api/v1/teacher/substitutions` | 교사 | 자신이 빠지거나 대신하는 보강과 사유 |
+| `/api/v1/teacher/swaps` | 교사 | 바꿀 수 있는 수업(`/options`), 교체 요청, 수락(`/acceptance`), 거절(`/rejection`), 요청 취소(`/withdrawal`) |
+| `/api/v1/admin/swaps` | 학교 관리자 | 교체 승인(`/approval`), 반려(`/return`), 반영한 교체 되돌리기(`/cancellation`) |
 | `/api/v1/admin/terms/{id}/excel` | 학교 관리자 | 기초 자료 양식 내려받기(GET)와 올리기(POST) |
 | `/api/v1/admin/accounts/excel` | 학교 관리자 | 교사 계정 일괄 발급 양식(GET)과 발급(POST) |
 | `/api/v1/admin/timetables/{id}/excel` | 학교 관리자 | 학급별, 교사별, 전체 교사 시간표 내려받기 |
@@ -62,14 +64,30 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 - 응답의 `ETag`를 `If-None-Match`로 다시 보내면 바뀌지 않았을 때 304로 답합니다.
 - 같은 주소에서 틀린 학교 코드를 1분에 10번 넘게 보내면 5분 동안 막습니다. 그 주소에서 이미 맞게 쓰던 코드는 계속 쓸 수 있습니다. 프록시 뒤에서 운영할 때는 실제 접속 주소를 알 수 있도록 `server.forward-headers-strategy`를 정해야 합니다.
 
-## 보강
+## 보강과 교체
 
-- 공개한 시간표는 바꾸지 않고, 날짜(`date`)와 수업(`blockId`)에 붙는 변경으로 저장합니다. `blockId`는 주간 시간표에 있는 수업의 `id`입니다.
-- 날짜별 변경을 반영한 수업은 `DailyLessons`의 SQL에서만 정하고, 시간표 조회와 충돌 검사가 함께 씁니다.
-- 같은 시간에 수업이나 다른 보강이 있거나 수업할 수 없는 시간인 교사는 배정할 수 없습니다. 이미 시작한 수업은 배정, 변경, 취소할 수 없습니다.
-- 주간 시간표의 `teachers`는 그 날 실제로 수업하는 교사이고, 보강이면 `originalTeachers`에 원래 담당 교사가 있습니다. 빠진 교사의 시간표에는 그 수업이 `removed`에 있습니다.
-- 사유는 관리자와 두 교사에게만 보냅니다. 주간 시간표에는 담지 않습니다.
-- 다른 시간표를 공개하거나 공개를 취소해서 없어질 보강이 있으면 `CHANGES_WILL_BE_CANCELLED`와 함께 목록(`issues`)을 반환하고 아무것도 바꾸지 않습니다. `cancelChanges`를 `true`로 다시 보내면 보강을 취소하고 진행합니다.
+- 공개한 시간표는 바꾸지 않고, 날짜와 수업(`blockId`)에 붙는 변경으로 저장합니다. `blockId`는 주간 시간표에 있는 수업의 `id`이고, 날짜는 주간 시간표대로라면 그 수업을 하는 날입니다. 교체로 옮긴 수업도 원래 날짜(`movedFrom.date`)로 찾습니다.
+- 날짜별 변경을 반영한 수업은 `DailyLessons`의 SQL에서만 정하고, 시간표 조회와 충돌 검사(`DayPlan`)가 함께 씁니다.
+- 이미 시작한 수업은 바꿀 수 없습니다.
+- 다른 시간표를 공개하거나 공개를 취소해서 없어질 보강과 교체가 있으면 `CHANGES_WILL_BE_CANCELLED`와 함께 목록(`issues`의 `substitution` 또는 `swap`)을 반환하고 아무것도 바꾸지 않습니다. `cancelChanges`를 `true`로 다시 보내면 취소하고 진행합니다.
+- 사유는 관리자와 관련 교사에게만 보냅니다. 주간 시간표에는 담지 않습니다.
+
+주간 시간표에는 다음과 같이 나타납니다.
+
+| 값 | 뜻 |
+|---|---|
+| `sections[].teachers` | 그 날 실제로 수업하는 교사 |
+| `sections[].originalTeachers` | 보강이면 원래 담당 교사, 아니면 `null` |
+| `lessons[].movedFrom` | 교체로 옮겨 온 수업의 원래 날짜와 교시 |
+| `removed` | 원래 이 날이지만 하지 않는 수업. 교체면 `movedTo`에 옮겨 간 날짜와 교시가 있고, 보강으로 빠진 교사의 시간표에도 있습니다. |
+
+보강은 같은 시간에 수업이나 다른 보강이 있거나 수업할 수 없는 시간인 교사에게 배정할 수 없습니다.
+
+교체는 같은 학급에서 길이가 같은 두 교사의 수업을 오늘부터 4주 안에서 맞바꿉니다. 이동수업과 교사가 여러 명인 수업은 교체할 수 없습니다.
+
+- 상태는 `PEER_PENDING`(상대 확인 대기) → `ADMIN_PENDING`(관리자 승인 대기) → `APPLIED`(반영됨)이며, 학교 설정이 상대 교사만 승인하는 방식이면 수락할 때 바로 반영합니다. 그 밖에 `REJECTED`(거절), `RETURNED`(반려), `CANCELLED`(취소), `EXPIRED`(만료)가 있습니다.
+- 만료는 저장하지 않고 조회할 때 `expiresAt`으로 판단합니다.
+- 반영하기 직전에 다시 검사합니다. 그사이 시간표가 바뀌어 겹치면 오류 대신 `CANCELLED`인 요청을 반환하고 `note`에 이유를 적습니다. 앱은 응답의 `status`를 확인해야 합니다.
 
 ## 엑셀
 

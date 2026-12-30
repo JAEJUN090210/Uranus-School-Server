@@ -39,6 +39,11 @@ public class ApiException extends RuntimeException {
 				Map.of("classes", classes));
 	}
 
+	/** 교체할 수 없는 이유를 problem으로 구분할 수 있게 한다. */
+	public static ApiException notSwappable(String problem, String message) {
+		return new ApiException(ErrorCode.NOT_SWAPPABLE, message, Map.of("problem", problem));
+	}
+
 	Map<String, Object> properties() {
 		return properties;
 	}

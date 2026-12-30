@@ -71,7 +71,7 @@ class TimetableController {
 	record Moves(@NotEmpty @Size(max = 20) List<@Valid @NotNull Move> moves) {
 	}
 
-	/** cancelChanges는 이전 시간표의 보강이 취소되는 것을 확인했다는 뜻이다. */
+	/** cancelChanges는 이전 시간표의 보강과 교체가 취소되는 것을 확인했다는 뜻이다. */
 	record Publish(@NotNull(message = "적용 시작일을 선택해 주세요.") LocalDate effectiveFrom, Boolean cancelChanges) {
 	}
 

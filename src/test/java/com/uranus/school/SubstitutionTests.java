@@ -136,7 +136,7 @@ class SubstitutionTests {
 		Response refused = publish(next, from, false);
 		assertThat(code(refused)).isEqualTo("CHANGES_WILL_BE_CANCELLED");
 		assertThat(refused.body().path("issues").size()).as("적용일 뒤의 보강만").isEqualTo(1);
-		assertThat(refused.body().path("issues").get(0).path("date").asString())
+		assertThat(refused.body().path("issues").get(0).path("substitution").path("date").asString())
 			.isEqualTo(MONDAY.plusWeeks(2).toString());
 		assertThat(call(HttpMethod.GET, "/timetables/" + next, null).body().path("timetable").path("effectiveFrom").isNull())
 			.as("공개되지 않았다")
