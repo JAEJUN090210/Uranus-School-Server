@@ -145,12 +145,14 @@ class ViewingTests {
 	@Test
 	void daysOutsideTheTermOrBeforePublicationAreEmpty() {
 		JsonNode firstWeek = week(1, TERM_START);
-		assertThat(firstWeek.get(2).path("publishedAt").isNull()).as("학기가 시작하기 전날").isTrue();
+		assertThat(firstWeek.get(2).path("inTerm").asBoolean()).as("학기가 시작하기 전날").isFalse();
 		assertThat(firstWeek.get(3).path("publishedAt").isNull()).as("학기 첫날").isFalse();
 		assertThat(week(1, "2090-08-01").valueStream().allMatch(day -> day.path("periods").isEmpty())).isTrue();
 
 		call(HttpMethod.DELETE, "/timetables/" + timetable + "/publication", null);
-		assertThat(week(1, MONDAY).get(0).path("lessons").size()).as("초안은 보이지 않는다").isZero();
+		JsonNode unpublished = week(1, MONDAY).get(0);
+		assertThat(unpublished.path("lessons").size()).as("초안은 보이지 않는다").isZero();
+		assertThat(unpublished.path("inTerm").asBoolean()).as("학기 중이지만 공개 전").isTrue();
 	}
 
 	@Test

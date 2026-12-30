@@ -69,13 +69,13 @@ class WeekService {
 		return new WeekTimetable(Stream.iterate(monday, day -> day.plusDays(1)).limit(DAYS).map(day -> {
 			Applied item = applied.get(day);
 			if (item == null || item.timetableId() == null) {
-				return new Day(day, null, List.of(), List.of());
+				return new Day(day, item != null, null, List.of(), List.of());
 			}
 			List<Lesson> today = lessons
 				.computeIfAbsent(item.timetableId(), id -> viewing.lessons(id, target, withLabel))
 				.getOrDefault(day.getDayOfWeek().getValue(), List.of());
 			Schedule schedule = schedules.computeIfAbsent(item.termId(), terms::schedule);
-			return new Day(day, item.publishedAt(), periods(schedule, target, day.getDayOfWeek().getValue(), today),
+			return new Day(day, true, item.publishedAt(), periods(schedule, target, day.getDayOfWeek().getValue(), today),
 					today);
 		}).toList());
 	}

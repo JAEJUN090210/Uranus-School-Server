@@ -12,10 +12,11 @@ import com.uranus.school.masterdata.Schedule.Period;
 public record WeekTimetable(List<Day> days) {
 
 	/**
-	 * @param publishedAt 이 날 적용되는 시간표를 공개한 때. 방학이거나 공개한 시간표가 없으면 null이다.
+	 * @param inTerm 학기 중인 날인지. 학기 중인데 publishedAt이 null이면 아직 공개한 시간표가 없다.
+	 * @param publishedAt 이 날 적용되는 시간표를 공개한 때
 	 * @param periods 이 날 수업하는 교시의 시각
 	 */
-	public record Day(LocalDate date, OffsetDateTime publishedAt, List<Period> periods, List<Lesson> lessons) {
+	public record Day(LocalDate date, boolean inTerm, OffsetDateTime publishedAt, List<Period> periods, List<Lesson> lessons) {
 	}
 
 	/**
@@ -35,7 +36,7 @@ public record WeekTimetable(List<Day> days) {
 
 	WeekTimetable mapTeachers(UnaryOperator<List<String>> change) {
 		return new WeekTimetable(days.stream()
-			.map(day -> new Day(day.date(), day.publishedAt(), day.periods(), day.lessons()
+			.map(day -> new Day(day.date(), day.inTerm(), day.publishedAt(), day.periods(), day.lessons()
 				.stream()
 				.map(lesson -> new Lesson(lesson.id(), lesson.lessonId(), lesson.period(), lesson.length(), lesson.name(),
 						lesson.classes(),
