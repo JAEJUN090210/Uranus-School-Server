@@ -11,7 +11,7 @@ import com.uranus.school.database.DatabaseScope;
 
 /** 로그인한 사용자의 학교 범위에서 실행한다. */
 @Component
-class SchoolScope {
+public class SchoolScope {
 
 	private final DatabaseScope scope;
 
@@ -19,12 +19,12 @@ class SchoolScope {
 		this.scope = scope;
 	}
 
-	<T> T call(Supplier<T> work) {
+	public <T> T call(Supplier<T> work) {
 		Jwt jwt = (Jwt) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
 		return scope.school(CurrentAccount.from(jwt).schoolId(), work);
 	}
 
-	void run(Runnable work) {
+	public void run(Runnable work) {
 		call(() -> {
 			work.run();
 			return null;

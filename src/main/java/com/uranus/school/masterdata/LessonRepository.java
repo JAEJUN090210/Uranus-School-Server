@@ -17,7 +17,7 @@ import com.uranus.school.masterdata.Lesson.Section;
 import com.uranus.school.masterdata.Lesson.SectionInput;
 
 @Repository
-class LessonRepository {
+public class LessonRepository {
 
 	private final JdbcClient jdbc;
 
@@ -28,7 +28,7 @@ class LessonRepository {
 	private record Row(UUID id, String name, String blocks) {
 	}
 
-	List<Lesson> list(UUID termId) {
+	public List<Lesson> list(UUID termId) {
 		return find(termId, null);
 	}
 

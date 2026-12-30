@@ -29,7 +29,7 @@ public class TeacherRepository {
 
 	}
 
-	List<Teacher> list() {
+	public List<Teacher> list() {
 		Map<UUID, List<UUID>> subjects = new HashMap<>();
 		jdbc.sql("""
 				select ts.teacher_id, ts.subject_id

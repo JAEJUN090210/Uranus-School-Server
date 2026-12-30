@@ -18,7 +18,7 @@ import com.uranus.school.masterdata.Schedule.Period;
 
 /** 학기와 학기에 딸린 일과, 학급, 교사 조건. */
 @Repository
-class TermRepository {
+public class TermRepository {
 
 	private static final String TERM_COLUMNS = "id, school_year, semester, starts_on, ends_on";
 
@@ -34,7 +34,7 @@ class TermRepository {
 		return jdbc.sql("select " + TERM_COLUMNS + " from term order by starts_on desc").query(Term.class).list();
 	}
 
-	Optional<Term> find(UUID id) {
+	public Optional<Term> find(UUID id) {
 		return jdbc.sql("select " + TERM_COLUMNS + " from term where id = :id")
 			.param("id", id)
 			.query(Term.class)
@@ -42,7 +42,7 @@ class TermRepository {
 	}
 
 	/** 같은 학기의 자료를 동시에 바꾸지 못하도록 학기 행을 잠근다. */
-	Optional<Term> findForUpdate(UUID id) {
+	public Optional<Term> findForUpdate(UUID id) {
 		return jdbc.sql("select " + TERM_COLUMNS + " from term where id = :id for update")
 			.param("id", id)
 			.query(Term.class)
@@ -78,7 +78,7 @@ class TermRepository {
 		jdbc.sql("delete from term where id = :id").param("id", id).update();
 	}
 
-	Schedule schedule(UUID termId) {
+	public Schedule schedule(UUID termId) {
 		List<Period> periods = jdbc
 			.sql("select starts_at, ends_at from term_period where term_id = :termId order by period")
 			.param("termId", termId)
@@ -123,7 +123,7 @@ class TermRepository {
 		}
 	}
 
-	List<SchoolClass> classes(UUID termId) {
+	public List<SchoolClass> classes(UUID termId) {
 		return jdbc.sql("select " + CLASS_COLUMNS + " from school_class where term_id = :termId order by grade, number")
 			.param("termId", termId)
 			.query(SchoolClass.class)
@@ -163,7 +163,7 @@ class TermRepository {
 	}
 
 	/** 조건을 따로 정한 교사만 반환한다. */
-	List<TeacherCondition> teacherConditions(UUID termId) {
+	public List<TeacherCondition> teacherConditions(UUID termId) {
 		record Limit(UUID teacherId, Integer daily, Integer consecutive) {
 		}
 		Map<UUID, List<Slot>> unavailable = new HashMap<>();
