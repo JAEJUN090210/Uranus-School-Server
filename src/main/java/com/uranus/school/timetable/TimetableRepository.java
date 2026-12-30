@@ -305,18 +305,21 @@ class TimetableRepository {
 
 	/** 같은 날 시작하는 시간표가 이미 있으면 초안으로 되돌리고 바꾼다. */
 	void publish(UUID id, UUID termId, LocalDate effectiveFrom) {
-		jdbc.sql("update timetable set effective_from = null where term_id = :termId and effective_from = :date")
+		jdbc.sql("""
+				update timetable set effective_from = null, published_at = null
+				where term_id = :termId and effective_from = :date
+				""")
 			.param("termId", termId)
 			.param("date", effectiveFrom)
 			.update();
-		jdbc.sql("update timetable set effective_from = :date where id = :id")
+		jdbc.sql("update timetable set effective_from = :date, published_at = now() where id = :id")
 			.param("id", id)
 			.param("date", effectiveFrom)
 			.update();
 	}
 
 	void unpublish(UUID id) {
-		jdbc.sql("update timetable set effective_from = null where id = :id").param("id", id).update();
+		jdbc.sql("update timetable set effective_from = null, published_at = null where id = :id").param("id", id).update();
 	}
 
 }

@@ -56,6 +56,11 @@ class SecurityConfig {
 				.permitAll()
 				.requestMatchers("/actuator/health/**")
 				.permitAll()
+				// 학생은 로그인하지 않고 학교 코드로 조회한다.
+				.requestMatchers("/api/v1/student/**")
+				.permitAll()
+				.requestMatchers("/api/v1/teacher/**")
+				.hasAnyRole("TEACHER", "SCHOOL_ADMIN")
 				.requestMatchers("/api/v1/auth/me", "/api/v1/auth/password")
 				.authenticated()
 				.requestMatchers("/api/v1/operator/**")
