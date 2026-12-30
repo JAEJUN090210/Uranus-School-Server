@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
 
 	INVALID_REQUEST(HttpStatus.BAD_REQUEST, "입력한 내용을 확인해 주세요."),
+	EXCEL_INVALID(HttpStatus.BAD_REQUEST, "엑셀 파일에 고칠 내용이 있어 아무것도 저장하지 않았습니다."),
 	PASSWORD_POLICY(HttpStatus.BAD_REQUEST, "비밀번호는 8자 이상이며 영문, 숫자, 특수문자를 모두 포함해야 합니다."),
 	PASSWORD_TOO_LONG(HttpStatus.BAD_REQUEST, "비밀번호가 너무 깁니다."),
 	PASSWORD_UNCHANGED(HttpStatus.BAD_REQUEST, "현재 비밀번호와 다른 비밀번호를 입력해 주세요."),

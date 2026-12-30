@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -88,6 +89,11 @@ class TimetableController {
 	@GetMapping("/timetables/{id}")
 	Timetable.Detail detail(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
 		return scope.call(() -> service.detail(schoolId(jwt), id));
+	}
+
+	@GetMapping("/timetables/{id}/excel")
+	ResponseEntity<byte[]> excel(@PathVariable UUID id) {
+		return scope.call(() -> service.excel(id)).toResponse("시간표");
 	}
 
 	@PostMapping("/timetables/{id}/stop")

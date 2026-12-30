@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import com.uranus.school.common.ApiException;
 import com.uranus.school.common.ErrorCode;
+import com.uranus.school.excel.ExcelWriter;
 import com.uranus.school.masterdata.Lesson;
 import com.uranus.school.masterdata.LessonRepository;
 import com.uranus.school.masterdata.SchoolClass;
@@ -42,14 +43,18 @@ class TimetableService {
 
 	private final ConditionsLoader conditions;
 
+	private final TimetableExcel excel;
+
 	TimetableService(TermRepository terms, LessonRepository lessons, TeacherRepository teachers,
-			TimetableRepository timetables, GenerationQueue queue, ConditionsLoader conditions) {
+			TimetableRepository timetables, GenerationQueue queue, ConditionsLoader conditions,
+			TimetableExcel excel) {
 		this.terms = terms;
 		this.lessons = lessons;
 		this.teachers = teachers;
 		this.timetables = timetables;
 		this.queue = queue;
 		this.conditions = conditions;
+		this.excel = excel;
 	}
 
 	List<Timetable> list(UUID termId) {
@@ -132,6 +137,14 @@ class TimetableService {
 		return new Timetable.Detail(timetable, content.lessons(),
 				TimetableChecker.violations(content.units(), conditions.load(schoolId, timetable.termId())),
 				TimetableChecker.warnings(content.units()));
+	}
+
+	ExcelWriter excel(UUID id) {
+		Timetable timetable = require(id);
+		if (timetable.isGenerating()) {
+			throw new ApiException(ErrorCode.GENERATION_IN_PROGRESS);
+		}
+		return excel.write(timetable, timetables.content(id).lessons());
 	}
 
 	Timetable stop(UUID id) {

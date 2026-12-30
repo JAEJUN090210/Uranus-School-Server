@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
-class RoomRepository {
+public class RoomRepository {
 
 	private final JdbcClient jdbc;
 
@@ -16,7 +16,7 @@ class RoomRepository {
 		this.jdbc = jdbc;
 	}
 
-	List<Room> list() {
+	public List<Room> list() {
 		return jdbc.sql("select id, name, type from room order by name").query(Room.class).list();
 	}
 
