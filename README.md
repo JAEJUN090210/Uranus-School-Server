@@ -41,6 +41,8 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | `/api/v1/admin/terms` | 학교 관리자 | 학기와 학기별 일과(`/schedule`), 학급(`/classes`), 교사 조건(`/teacher-conditions`), 수업(`/lessons`) |
 | `/api/v1/admin/terms/{id}/timetable-check`, `/timetables` | 학교 관리자 | 편성 전 자료 검사, 자동 편성 시작, 시간표 목록 |
 | `/api/v1/admin/timetables/{id}` | 학교 관리자 | 결과 확인, 중지(`/stop`), 복사(`/copy`), 수업 옮기기와 맞바꾸기(`/blocks`), 공개(`/publication`) |
+| `/api/v1/admin/substitutions` | 학교 관리자 | 보강 배정, 변경, 취소 |
+| `/api/v1/teacher/substitutions` | 교사 | 자신이 빠지거나 대신하는 보강과 사유 |
 | `/api/v1/admin/terms/{id}/excel` | 학교 관리자 | 기초 자료 양식 내려받기(GET)와 올리기(POST) |
 | `/api/v1/admin/accounts/excel` | 학교 관리자 | 교사 계정 일괄 발급 양식(GET)과 발급(POST) |
 | `/api/v1/admin/timetables/{id}/excel` | 학교 관리자 | 학급별, 교사별, 전체 교사 시간표 내려받기 |
@@ -59,6 +61,15 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 - 이동수업은 분반을 모두 `sections`에 담습니다. 학생이 고른 분반은 서버에 저장하지 않으므로, 앱이 `lessonId`와 `subjectId`로 기억합니다.
 - 응답의 `ETag`를 `If-None-Match`로 다시 보내면 바뀌지 않았을 때 304로 답합니다.
 - 같은 주소에서 틀린 학교 코드를 1분에 10번 넘게 보내면 5분 동안 막습니다. 그 주소에서 이미 맞게 쓰던 코드는 계속 쓸 수 있습니다. 프록시 뒤에서 운영할 때는 실제 접속 주소를 알 수 있도록 `server.forward-headers-strategy`를 정해야 합니다.
+
+## 보강
+
+- 공개한 시간표는 바꾸지 않고, 날짜(`date`)와 수업(`blockId`)에 붙는 변경으로 저장합니다. `blockId`는 주간 시간표에 있는 수업의 `id`입니다.
+- 날짜별 변경을 반영한 수업은 `DailyLessons`의 SQL에서만 정하고, 시간표 조회와 충돌 검사가 함께 씁니다.
+- 같은 시간에 수업이나 다른 보강이 있거나 수업할 수 없는 시간인 교사는 배정할 수 없습니다. 이미 시작한 수업은 배정, 변경, 취소할 수 없습니다.
+- 주간 시간표의 `teachers`는 그 날 실제로 수업하는 교사이고, 보강이면 `originalTeachers`에 원래 담당 교사가 있습니다. 빠진 교사의 시간표에는 그 수업이 `removed`에 있습니다.
+- 사유는 관리자와 두 교사에게만 보냅니다. 주간 시간표에는 담지 않습니다.
+- 다른 시간표를 공개하거나 공개를 취소해서 없어질 보강이 있으면 `CHANGES_WILL_BE_CANCELLED`와 함께 목록(`issues`)을 반환하고 아무것도 바꾸지 않습니다. `cancelChanges`를 `true`로 다시 보내면 보강을 취소하고 진행합니다.
 
 ## 엑셀
 
