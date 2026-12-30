@@ -1,0 +1,15 @@
+# 로컬 개발용. 운영 환경에서는 사용하지 않는다.
+services:
+  postgres:
+    image: 'postgres:18-alpine'
+    environment:
+      - 'POSTGRES_DB=uranus_school'
+      - 'POSTGRES_USER=uranus'
+      - 'POSTGRES_PASSWORD=uranus-local'
+    ports:
+      - '127.0.0.1::5432'
+    volumes:
+      - 'postgres-data:/var/lib/postgresql'
+
+volumes:
+  postgres-data:
