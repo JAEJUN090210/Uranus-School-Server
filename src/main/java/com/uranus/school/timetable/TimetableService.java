@@ -5,8 +5,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -176,17 +178,27 @@ class TimetableService {
 		timetables.delete(id);
 	}
 
-	/** 충돌이 생겨도 옮길 수 있다. 두 수업을 맞바꾸는 도중에는 잠시 겹칠 수밖에 없기 때문이다. */
-	void moveBlock(UUID id, UUID blockId, Slot slot, boolean pinned) {
+	/** 충돌이 생겨도 옮길 수 있다. 여러 번에 나눠 고치는 도중에는 잠시 겹칠 수밖에 없기 때문이다. */
+	void move(UUID id, List<TimetableController.Move> moves) {
 		requireEditable(id);
-		Unit unit = requireUnit(id, blockId);
-		if (slot != null && slot.period() + unit.length() - 1 > MAX_PERIODS) {
-			throw ApiException.invalid("그 자리에는 수업을 놓을 수 없습니다.");
+		Map<UUID, Unit> units = timetables.content(id)
+			.units()
+			.stream()
+			.collect(Collectors.toMap(Unit::id, Function.identity()));
+		for (TimetableController.Move move : moves) {
+			Unit unit = units.get(move.blockId());
+			if (unit == null) {
+				throw notFound();
+			}
+			Slot slot = move.slot();
+			if (slot != null && slot.period() + unit.length() - 1 > MAX_PERIODS) {
+				throw ApiException.invalid("그 자리에는 수업을 놓을 수 없습니다.");
+			}
+			if (slot == null && move.pinned()) {
+				throw ApiException.invalid("놓지 않은 수업은 고정할 수 없습니다.");
+			}
+			timetables.moveBlock(id, unit.id(), slot, move.pinned());
 		}
-		if (slot == null && pinned) {
-			throw ApiException.invalid("놓지 않은 수업은 고정할 수 없습니다.");
-		}
-		timetables.moveBlock(id, blockId, slot, pinned);
 	}
 
 	List<TimetableChecker.Option> options(UUID schoolId, UUID id, UUID blockId) {
@@ -227,15 +239,6 @@ class TimetableService {
 		}
 		timetables.unpublish(id);
 		return require(id);
-	}
-
-	private Unit requireUnit(UUID id, UUID blockId) {
-		return timetables.content(id)
-			.units()
-			.stream()
-			.filter(unit -> unit.id().equals(blockId))
-			.findFirst()
-			.orElseThrow(TimetableService::notFound);
 	}
 
 	private void requireEditable(UUID id) {

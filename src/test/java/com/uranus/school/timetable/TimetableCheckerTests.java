@@ -82,9 +82,60 @@ class TimetableCheckerTests {
 
 		assertThat(options).hasSize(34);
 		assertThat(option(options, 1, 1).problems()).isEmpty();
-		assertThat(option(options, 1, 2).problems()).containsExactly(Type.CLASS_OVERLAP);
-		assertThat(option(options, 1, 2).conflictingBlockIds()).containsExactly(other.id());
 		assertThat(option(options, 5, 7).problems()).containsExactly(Type.TEACHER_UNAVAILABLE);
+		assertThat(option(options, 1, 2).moves()).as("같은 학급의 수업이 있으면 맞바꾼다")
+			.containsExactly(new TimetableChecker.Move(moving.id(), new Slot(1, 2)),
+					new TimetableChecker.Move(other.id(), new Slot(1, 1)));
+		assertThat(option(options, 1, 2).problems()).isEmpty();
+	}
+
+	@Test
+	void optionsCheckBothSidesOfASwap() {
+		Unit moving = unit(1, classA, kim, 1, 1);
+		Unit partner = unit(1, classA, lee, 2, 1);
+		Unit partnerBusy = unit(1, classB, lee, 1, 1);
+
+		var option = option(TimetableChecker.options(List.of(moving, partner, partnerBusy), moving, conditions), 2, 1);
+
+		assertThat(option.moves()).hasSize(2);
+		assertThat(option.problems()).containsExactly(Type.TEACHER_OVERLAP);
+		assertThat(option.conflictingBlockIds()).containsExactly(partnerBusy.id());
+	}
+
+	@Test
+	void optionsSwapTwoSingleLessonsWithADoubleLesson() {
+		Unit moving = unit(2, classA, kim, 1, 1);
+		Unit first = unit(1, classA, lee, 2, 3);
+		Unit second = unit(1, classA, UUID.randomUUID(), 2, 4);
+		var options = TimetableChecker.options(List.of(moving, first, second), moving, conditions);
+
+		assertThat(option(options, 2, 3).moves()).extracting(TimetableChecker.Move::slot)
+			.containsExactly(new Slot(2, 3), new Slot(1, 1), new Slot(1, 2));
+		assertThat(option(options, 2, 3).problems()).isEmpty();
+	}
+
+	@Test
+	void optionsDoNotSwapWithLessonsThatCannotMove() {
+		Unit moving = unit(1, classA, kim, 1, 1);
+		Unit doubled = unit(2, classA, lee, 2, 1);
+		Unit pinned = new Unit(UUID.randomUUID(), UUID.randomUUID(), 1, Set.of(classA), Set.of(lee), Set.of(), Set.of(),
+				new Slot(3, 1), null, true);
+		var options = TimetableChecker.options(List.of(moving, doubled, pinned), moving, conditions);
+
+		for (var option : List.of(option(options, 2, 1), option(options, 3, 1))) {
+			assertThat(option.moves()).hasSize(1);
+			assertThat(option.problems()).containsExactly(Type.CLASS_OVERLAP);
+			assertThat(option.conflictingBlockIds()).hasSize(1);
+		}
+	}
+
+	@Test
+	void optionsWarnAboutRepeatedSubjects() {
+		Unit moving = unit(1, classA, kim, 1, 1);
+		var options = TimetableChecker.options(List.of(moving, sameSubject(moving, 2, 3)), moving, conditions);
+
+		assertThat(option(options, 2, 1).warnings()).containsExactly(Type.SUBJECT_REPEATED_IN_DAY);
+		assertThat(option(options, 3, 1).warnings()).isEmpty();
 	}
 
 	private static TimetableChecker.Option option(List<TimetableChecker.Option> options, int day, int period) {

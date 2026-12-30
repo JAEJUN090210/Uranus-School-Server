@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -63,7 +64,10 @@ class TimetableController {
 	}
 
 	/** slot이 null이면 시간표에서 빼 둔다. */
-	record Move(@Valid Slot slot, @NotNull Boolean pinned) {
+	record Move(@NotNull UUID blockId, @Valid Slot slot, @NotNull Boolean pinned) {
+	}
+
+	record Moves(@NotEmpty @Size(max = 20) List<@Valid @NotNull Move> moves) {
 	}
 
 	record Publish(@NotNull(message = "적용 시작일을 선택해 주세요.") LocalDate effectiveFrom) {
@@ -118,12 +122,15 @@ class TimetableController {
 		scope.run(() -> service.delete(id));
 	}
 
-	/** 옮긴 뒤의 시간표 전체를 반환해 화면이 충돌을 바로 표시할 수 있게 한다. */
-	@PutMapping("/timetables/{id}/blocks/{blockId}")
-	Timetable.Detail move(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID blockId,
-			@Valid @RequestBody Move request) {
+	/**
+	 * 맞바꾸는 수업처럼 함께 옮길 수업을 모두 옮기거나 하나도 옮기지 않는다.
+	 * 옮긴 뒤의 시간표 전체를 반환해 화면이 충돌을 바로 표시할 수 있게 한다.
+	 */
+	@PutMapping("/timetables/{id}/blocks")
+	Timetable.Detail move(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+			@Valid @RequestBody Moves request) {
 		return scope.call(() -> {
-			service.moveBlock(id, blockId, request.slot(), request.pinned());
+			service.move(id, request.moves());
 			return service.detail(schoolId(jwt), id);
 		});
 	}

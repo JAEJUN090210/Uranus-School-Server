@@ -38,7 +38,7 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | `/api/v1/admin/subjects`, `/rooms`, `/teachers` | 학교 관리자 | 과목, 교실, 교사 (학기가 바뀌어도 그대로 사용) |
 | `/api/v1/admin/terms` | 학교 관리자 | 학기와 학기별 일과(`/schedule`), 학급(`/classes`), 교사 조건(`/teacher-conditions`), 수업(`/lessons`) |
 | `/api/v1/admin/terms/{id}/timetable-check`, `/timetables` | 학교 관리자 | 편성 전 자료 검사, 자동 편성 시작, 시간표 목록 |
-| `/api/v1/admin/timetables/{id}` | 학교 관리자 | 결과 확인, 중지(`/stop`), 복사(`/copy`), 수업 이동(`/blocks`), 공개(`/publication`) |
+| `/api/v1/admin/timetables/{id}` | 학교 관리자 | 결과 확인, 중지(`/stop`), 복사(`/copy`), 수업 옮기기와 맞바꾸기(`/blocks`), 공개(`/publication`) |
 | `/api/v1/admin/terms/{id}/excel` | 학교 관리자 | 기초 자료 양식 내려받기(GET)와 올리기(POST) |
 | `/api/v1/admin/accounts/excel` | 학교 관리자 | 교사 계정 일괄 발급 양식(GET)과 발급(POST) |
 | `/api/v1/admin/timetables/{id}/excel` | 학교 관리자 | 학급별, 교사별, 전체 교사 시간표 내려받기 |
