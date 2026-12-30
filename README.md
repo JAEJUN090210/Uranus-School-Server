@@ -7,6 +7,7 @@
 - Java 25, Spring Boot 4.2, Gradle
 - PostgreSQL 18
 - Spring JDBC, Flyway
+- 자동 편성: Timefold Solver
 - 테스트: JUnit, Testcontainers
 
 ## 실행
@@ -36,12 +37,22 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | `/api/v1/admin/school`, `/settings`, `/accounts` | 학교 관리자 | 학교 코드 재발급, 학교 설정, 교사 계정 발급·초기화·비활성화 |
 | `/api/v1/admin/subjects`, `/rooms`, `/teachers` | 학교 관리자 | 과목, 교실, 교사 (학기가 바뀌어도 그대로 사용) |
 | `/api/v1/admin/terms` | 학교 관리자 | 학기와 학기별 일과(`/schedule`), 학급(`/classes`), 교사 조건(`/teacher-conditions`), 수업(`/lessons`) |
+| `/api/v1/admin/terms/{id}/timetable-check`, `/timetables` | 학교 관리자 | 편성 전 자료 검사, 자동 편성 시작, 시간표 목록 |
+| `/api/v1/admin/timetables/{id}` | 학교 관리자 | 결과 확인, 중지(`/stop`), 복사(`/copy`), 수업 이동(`/blocks`), 공개(`/publication`) |
 
 - 교사와 학교 관리자는 `schoolCode`를 함께 보내 로그인하고, 운영자는 `schoolCode` 없이 로그인합니다.
 - 갱신 토큰은 한 번만 쓸 수 있습니다. 이미 쓴 토큰을 다시 보내면 세션이 끝나므로, 앱은 갱신 요청을 동시에 보내지 않아야 합니다.
 - 요일은 1(월)~5(금)로 표시합니다. 수업의 `blocks`는 주당 시수를 나누는 방식이며, `[2, 1]`은 2시간 연속 한 번과 1시간 한 번입니다.
 - 학급 수업과 이동수업 묶음은 모두 `lessons`로 다룹니다. 이동수업 묶음은 학급과 `sections`(분반)가 여러 개입니다.
 - 오류 응답의 `code` 값으로 오류 종류를 구분합니다.
+
+## 자동 편성
+
+- 편성을 시작하면 현재 수업을 시간표에 복사하고 대기열에 넣습니다. 이후 기초 자료를 고쳐도 이미 만든 시간표는 바뀌지 않습니다.
+- 학교당 한 개, 서버 한 대당 두 개(`uranus.generation.workers`)까지 동시에 계산하며, 편성 하나가 CPU 코어 하나를 사용합니다.
+- 서버가 멈추면 30초 뒤 다른 서버나 다시 켜진 서버가 처음부터 다시 계산합니다.
+- 계산에는 Timefold를 사용합니다. `ChainMove`와 `RelatedSwapFilter`는 Timefold의 내부 클래스를 사용하므로, 버전을 올릴 때는 `PlanSolverTests`를 확인해야 합니다.
+- 편성 결과와 직접 수정한 시간표는 모두 `TimetableChecker`로 검사하며, 필수 조건을 어기면 공개할 수 없습니다.
 
 ## 테스트
 

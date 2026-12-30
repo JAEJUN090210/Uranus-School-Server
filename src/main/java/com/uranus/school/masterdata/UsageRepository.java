@@ -30,7 +30,12 @@ class UsageRepository {
 
 	void requireSubjectUnused(UUID id) {
 		requireNone(id, LESSON_USAGE
-				+ "where exists (select from lesson_section ls where ls.lesson_id = l.id and ls.subject_id = :id)");
+				+ "where exists (select from lesson_section ls where ls.lesson_id = l.id and ls.subject_id = :id)" + """
+						 union all
+						select '시간표 ' || tt.name from timetable tt where exists (
+						    select from timetable_section s join timetable_lesson tl on tl.id = s.lesson_id
+						    where tl.timetable_id = tt.id and s.subject_id = :id)
+						""");
 	}
 
 	void requireRoomUnused(UUID id) {
@@ -39,6 +44,10 @@ class UsageRepository {
 						 union all
 						select t.school_year || '-' || t.semester || '학기 ' || c.grade || '-' || c.number || ' 학급 교실'
 						from school_class c join term t on t.id = c.term_id where c.home_room_id = :id
+						union all
+						select '시간표 ' || tt.name from timetable tt where exists (
+						    select from timetable_section s join timetable_lesson tl on tl.id = s.lesson_id
+						    where tl.timetable_id = tt.id and s.room_id = :id)
 						""");
 	}
 
@@ -48,17 +57,28 @@ class UsageRepository {
 				              where ls.lesson_id = l.id and st.teacher_id = :id)
 				union all
 				select '로그인 계정 ' || a.login_id from teacher t join account a on a.id = t.account_id where t.id = :id
+				union all
+				select '시간표 ' || tt.name from timetable tt where exists (
+				    select from timetable_section_teacher st join timetable_section s on s.id = st.section_id
+				    join timetable_lesson tl on tl.id = s.lesson_id where tl.timetable_id = tt.id and st.teacher_id = :id)
 				""");
 	}
 
 	void requireClassUnused(UUID id) {
 		requireNone(id, LESSON_USAGE
-				+ "where exists (select from lesson_class lc where lc.lesson_id = l.id and lc.class_id = :id)");
+				+ "where exists (select from lesson_class lc where lc.lesson_id = l.id and lc.class_id = :id)" + """
+						 union all
+						select '시간표 ' || tt.name from timetable tt where exists (
+						    select from timetable_lesson_class lc join timetable_lesson tl on tl.id = lc.lesson_id
+						    where tl.timetable_id = tt.id and lc.class_id = :id)
+						""");
 	}
 
 	void requireTermUnused(UUID id) {
 		requireNone(id, """
-				select grade || '-' || number || ' 학급' from school_class where term_id = :id order by grade, number
+				(select grade || '-' || number || ' 학급' from school_class where term_id = :id order by grade, number)
+				union all
+				(select '시간표 ' || name from timetable where term_id = :id order by name)
 				""");
 	}
 

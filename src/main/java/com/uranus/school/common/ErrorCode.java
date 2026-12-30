@@ -20,6 +20,10 @@ public enum ErrorCode {
 	IN_USE(HttpStatus.CONFLICT, "사용 중인 자료는 삭제할 수 없습니다."),
 	REFERENCE_CONFLICT(HttpStatus.CONFLICT, "연결할 자료가 없거나 다른 곳에서 사용 중입니다."),
 	ACCOUNT_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 계정이 연결된 교사입니다."),
+	GENERATION_IN_PROGRESS(HttpStatus.CONFLICT, "자동 편성이 진행 중입니다. 끝난 뒤에 다시 시도해 주세요."),
+	NOT_SCHEDULABLE(HttpStatus.CONFLICT, "기초 자료에 문제가 있어 편성할 수 없습니다."),
+	TIMETABLE_PUBLISHED(HttpStatus.CONFLICT, "공개한 시간표는 바꿀 수 없습니다. 복사한 초안을 수정해 주세요."),
+	NOT_PUBLISHABLE(HttpStatus.CONFLICT, "반드시 지킬 조건을 어긴 시간표는 공개할 수 없습니다."),
 	LOGIN_ID_TAKEN(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
 	ACCOUNT_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인에 여러 번 실패해 잠시 제한되었습니다. 나중에 다시 시도하거나 관리자에게 문의해 주세요.");
 
