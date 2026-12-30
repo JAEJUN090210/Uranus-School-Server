@@ -26,6 +26,8 @@ public enum ErrorCode {
 	TIMETABLE_PUBLISHED(HttpStatus.CONFLICT, "공개한 시간표는 바꿀 수 없습니다. 복사한 초안을 수정해 주세요."),
 	NOT_PUBLISHABLE(HttpStatus.CONFLICT, "반드시 지킬 조건을 어긴 시간표는 공개할 수 없습니다."),
 	LOGIN_ID_TAKEN(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
+	SCHOOL_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "학교 코드를 다시 확인해 주세요."),
+	TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "학교 코드를 여러 번 틀려 잠시 제한되었습니다. 잠시 후 다시 시도해 주세요."),
 	ACCOUNT_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인에 여러 번 실패해 잠시 제한되었습니다. 나중에 다시 시도하거나 관리자에게 문의해 주세요.");
 
 	final HttpStatus status;

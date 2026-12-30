@@ -92,6 +92,32 @@ public class ApiClient {
 
 	}
 
+	/** 로그인하지 않은 학생의 요청. etag를 보내면 바뀌지 않았을 때 304를 받는다. */
+	public StudentResponse student(String path, String schoolCode, String address, String etag) {
+		var request = MockMvcRequestBuilders.get("/api/v1/student" + path)
+			.header("X-School-Code", schoolCode)
+			.with(sent -> {
+				sent.setRemoteAddr(address);
+				return sent;
+			});
+		if (etag != null) {
+			request.header("If-None-Match", etag);
+		}
+		try {
+			var response = mockMvc.perform(request).andReturn().getResponse();
+			String content = response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+			return new StudentResponse(response.getStatus(),
+					content.isEmpty() ? json.createObjectNode() : json.readTree(content), response.getHeader("ETag"),
+					response.getHeader("Cache-Control"));
+		}
+		catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	public record StudentResponse(int status, JsonNode body, String etag, String cacheControl) {
+	}
+
 	public Response get(String path, String accessToken) {
 		return call(HttpMethod.GET, path, accessToken, null);
 	}
