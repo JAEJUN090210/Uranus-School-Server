@@ -156,6 +156,34 @@ public class ApiClient {
 		return new TestSchool(school.text("id"), school.text("code"), tokens.text("accessToken"));
 	}
 
+	/** 모든 수업의 자리를 정해 둔 학기의 시간표. 더 나은 결과를 찾지 않고 바로 끝낸다. */
+	public String generate(TestSchool school, String termPath) {
+		Response started = post("/admin" + termPath + "/timetables", school.adminToken(), Map.of("name", "1차", "minutes", 1));
+		String path = "/admin/timetables/" + started.text("id");
+		// 계산을 시작하기 전에 중지하면 결과 없이 취소된다.
+		await(path, school, "RUNNING", "DONE");
+		post(path + "/stop", school.adminToken(), null);
+		await(path, school, "DONE");
+		return started.text("id");
+	}
+
+	private void await(String path, TestSchool school, String... statuses) {
+		String status = "";
+		for (int i = 0; i < 300; i++) {
+			status = get(path, school.adminToken()).body().path("timetable").path("status").asString();
+			if (List.of(statuses).contains(status)) {
+				return;
+			}
+			try {
+				Thread.sleep(100);
+			}
+			catch (InterruptedException ex) {
+				throw new IllegalStateException(ex);
+			}
+		}
+		throw new AssertionError("자동 편성이 끝나지 않았습니다: " + status);
+	}
+
 	/** 교사를 등록하고 계정을 발급한 응답. */
 	public Response newTeacher(TestSchool school, String loginId) {
 		Response teacher = post("/admin/teachers", school.adminToken(),

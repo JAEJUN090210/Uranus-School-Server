@@ -73,7 +73,7 @@ class SubstitutionTests {
 		Response conditions = call(HttpMethod.PUT, term + "/teacher-conditions/" + choi,
 				Map.of("unavailable", List.of(Map.of("day", 1, "period", 1))));
 		assertThat(conditions.status()).as(conditions.body().toString()).isLessThan(300);
-		timetable = generate();
+		timetable = api.generate(school, term);
 		assertThat(publish(timetable, startsOn, false).status()).isEqualTo(200);
 	}
 
@@ -241,30 +241,6 @@ class SubstitutionTests {
 		create(term + "/lessons", Map.of("classIds", List.of(schoolClass), "blocks", List.of(1), "sections",
 				List.of(Map.of("subjectId", subject, "teacherIds", List.of(teacher))), "fixedSlots",
 				List.of(Map.of("block", 0, "day", day, "period", 1))));
-	}
-
-	private String generate() {
-		Response started = call(HttpMethod.POST, term + "/timetables", Map.of("name", "1차", "minutes", 1));
-		assertThat(started.status()).as(started.body().toString()).isEqualTo(202);
-		String id = started.text("id");
-		// 모든 수업의 자리를 정해 두었으므로 더 계산하지 않아도 된다.
-		call(HttpMethod.POST, "/timetables/" + id + "/stop", null);
-		for (int i = 0; i < 300; i++) {
-			String status = call(HttpMethod.GET, "/timetables/" + id, null).body().path("timetable").path("status").asString();
-			if (status.equals("DONE")) {
-				return id;
-			}
-			if (status.equals("CANCELLED")) {
-				return generate();
-			}
-			try {
-				Thread.sleep(100);
-			}
-			catch (InterruptedException ex) {
-				throw new IllegalStateException(ex);
-			}
-		}
-		throw new AssertionError("자동 편성이 끝나지 않았습니다.");
 	}
 
 	private Response publish(String id, LocalDate from, boolean cancelChanges) {

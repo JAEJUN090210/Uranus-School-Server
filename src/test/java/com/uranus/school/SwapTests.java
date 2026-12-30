@@ -91,7 +91,7 @@ class SwapTests {
 		lesson(List.of(second), 1, choi);
 		lesson(List.of(second), 3, lee);
 		lesson(List.of(first, second), 5, lee, kim);
-		timetable = generate();
+		timetable = api.generate(school, term);
 		assertThat(publish(timetable, MONDAY.minusWeeks(3), false).status()).isEqualTo(200);
 		leeToken = login(lee, "lee.sy");
 		kimToken = login(kim, "kim.ms");
@@ -317,28 +317,6 @@ class SwapTests {
 			body.put("name", "선택 A");
 		}
 		create(term + "/lessons", body);
-	}
-
-	private String generate() {
-		String id = admin(HttpMethod.POST, term + "/timetables", Map.of("name", "1차", "minutes", 1)).text("id");
-		// 모든 수업의 자리를 정해 두었으므로 더 계산하지 않아도 된다.
-		admin(HttpMethod.POST, "/timetables/" + id + "/stop", null);
-		for (int i = 0; i < 300; i++) {
-			String status = admin(HttpMethod.GET, "/timetables/" + id, null).body().path("timetable").path("status").asString();
-			if (status.equals("DONE")) {
-				return id;
-			}
-			if (status.equals("CANCELLED")) {
-				return generate();
-			}
-			try {
-				Thread.sleep(100);
-			}
-			catch (InterruptedException ex) {
-				throw new IllegalStateException(ex);
-			}
-		}
-		throw new AssertionError("자동 편성이 끝나지 않았습니다.");
 	}
 
 	private Response publish(String id, LocalDate from, boolean cancelChanges) {
