@@ -47,8 +47,16 @@ class CodeAttemptsTests {
 		fail(SCHOOL, CodeAttempts.MAX_FAILURES + 1);
 
 		assertThat(attempts.isBlocked(SCHOOL, "REALCODE")).as("같은 학교의 다른 학생은 계속 볼 수 있다").isFalse();
-		attempts.failed(SCHOOL, "REALCODE");
-		assertThat(attempts.isBlocked(SCHOOL, "REALCODE")).as("코드를 바꾼 뒤의 예전 코드").isTrue();
+	}
+
+	@Test
+	void doesNotBlockTheSchoolWhenManyAppsSendTheOldCode() {
+		attempts.succeeded(SCHOOL, "OLDCODE1");
+		for (int i = 0; i < 300; i++) {
+			attempts.failed(SCHOOL, "OLDCODE1");
+		}
+
+		assertThat(attempts.isBlocked(SCHOOL, "NEWCODE1")).as("새 코드를 입력할 수 있다").isFalse();
 	}
 
 	@Test
