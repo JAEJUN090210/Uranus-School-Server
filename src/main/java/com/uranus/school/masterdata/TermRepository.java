@@ -1,5 +1,6 @@
 package com.uranus.school.masterdata;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,6 +40,16 @@ public class TermRepository {
 			.param("id", id)
 			.query(Term.class)
 			.optional();
+	}
+
+	/** 그 날이 속한 학기, 없으면 다가올 학기, 그것도 없으면 가장 최근 학기. */
+	public Optional<UUID> nearest(LocalDate date) {
+		return jdbc.sql("""
+				select id from term
+				order by case when :date between starts_on and ends_on then 0 when starts_on > :date then 1 else 2 end,
+				         abs(starts_on - :date)
+				limit 1
+				""").param("date", date).query(UUID.class).optional();
 	}
 
 	/** 같은 학기의 자료를 동시에 바꾸지 못하도록 학기 행을 잠근다. */

@@ -5,12 +5,12 @@ import java.util.List;
 import com.uranus.school.school.SchoolSettings.TeacherNameVisibility;
 
 /** 학생에게 보여줄 교사 이름. 가리거나 숨긴 이름의 원문은 응답에 담지 않는다. */
-final class TeacherNames {
+public final class TeacherNames {
 
 	private TeacherNames() {
 	}
 
-	static List<String> forStudents(List<String> names, TeacherNameVisibility visibility) {
+	public static List<String> forStudents(List<String> names, TeacherNameVisibility visibility) {
 		return switch (visibility) {
 			case FULL -> names;
 			case MASKED -> names.stream().map(TeacherNames::mask).toList();
