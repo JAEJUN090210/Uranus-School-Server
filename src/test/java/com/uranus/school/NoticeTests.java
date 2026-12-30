@@ -6,17 +6,22 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import tools.jackson.databind.JsonNode;
 
 import com.uranus.school.ApiClient.Response;
 import com.uranus.school.ApiClient.StudentResponse;
 import com.uranus.school.ApiClient.TestSchool;
+import com.uranus.school.database.DatabaseScope;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /** 1-1, 1-2, 2-1이 있는 학교. 교사는 이서연과 박지훈이다. */
 @IntegrationTest
@@ -26,6 +31,15 @@ class NoticeTests {
 
 	@Autowired
 	private ApiClient api;
+
+	@Autowired
+	private DatabaseScope scope;
+
+	@Autowired
+	private JdbcClient jdbc;
+
+	@Autowired
+	private JdbcConnectionDetails database;
 
 	private TestSchool school;
 
@@ -132,6 +146,55 @@ class NoticeTests {
 		assertThat(titles(1, 1)).as("고정한 것부터").containsExactly("셋째", "첫째", "넷째", "둘째");
 		assertThat(api.get("/teacher/notices", lee).body().get(0).path("editedAt").isNull()).as("고정은 수정이 아니다")
 			.isTrue();
+	}
+
+	@Test
+	void newNoticesAreNewsOnlyForTheirStudents() {
+		write(school.adminToken(), "학교 전체", ALL);
+		write(lee, "1학년", "1");
+		String id = write(lee, "1-2", "1-2").text("id");
+		assertThat(newsTitles(1, 1)).containsExactly("1학년", "학교 전체");
+		assertThat(newsTitles(1, 2)).containsExactly("1-2", "1학년", "학교 전체");
+		assertThat(newsTitles(2, 1)).containsExactly("학교 전체");
+		assertThat(api.newsKinds(park)).as("교사에게는 알리지 않는다").isEmpty();
+		edit(lee, id, "고친 1-2", "1-2");
+		assertThat(newsTitles(1, 2)).as("고친 것은 알리지 않는다").hasSize(3);
+		delete(lee, id);
+		assertThat(newsTitles(1, 2)).as("지운 공지는 알리지 않는다").containsExactly("1학년", "학교 전체");
+	}
+
+	@Test
+	void showsNewsOfTheLastDayAndDeletesItAfterThirtyDays() {
+		write(lee, "이틀 전", "1");
+		age("2 days");
+		write(lee, "오늘", "1");
+		assertThat(newsTitles(1, 1)).containsExactly("오늘");
+		assertThat(countNews()).isEqualTo(2);
+		age("31 days");
+		write(lee, "다음", "1");
+		assertThat(countNews()).isEqualTo(1);
+	}
+
+	private void age(String interval) {
+		// 앱의 역할은 소식을 고칠 수 없으므로 테이블 소유자로 바꾼다.
+		JdbcClient.create(new DriverManagerDataSource(database.getJdbcUrl(), database.getUsername(), database.getPassword()))
+			.sql("update news set created_at = created_at - cast(:interval as interval) where school_id = :school")
+			.param("interval", interval)
+			.param("school", UUID.fromString(school.id()))
+			.update();
+	}
+
+	private int countNews() {
+		return scope.school(UUID.fromString(school.id()),
+				() -> jdbc.sql("select count(*) from news").query(Integer.class).single());
+	}
+
+	private List<String> newsTitles(int grade, int number) {
+		return api.student("/news?grade=" + grade + "&number=" + number, school.code(), "10.4.0.1", null)
+			.body()
+			.valueStream()
+			.map(item -> item.path("detail").path("title").asString())
+			.toList();
 	}
 
 	@Test

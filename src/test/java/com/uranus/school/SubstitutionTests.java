@@ -112,10 +112,21 @@ class SubstitutionTests {
 	@Test
 	void canBeChangedAndCancelled() {
 		String jung = teacher("정하은");
+		String kimToken = login(kim, "kim.ms");
+		String jungToken = login(jung, "jung.he");
 		String id = assign(lee, kim, "출장").text("id");
+		call(HttpMethod.PUT, "/substitutions/" + id, Map.of("substituteId", kim, "reason", "병가"));
+		assertThat(api.newsKinds(kimToken)).as("사유만 고치면 알리지 않는다")
+			.containsExactly("SUBSTITUTION_ASSIGNED", "TIMETABLE_PUBLISHED");
 		Response changed = call(HttpMethod.PUT, "/substitutions/" + id, Map.of("substituteId", jung, "reason", " "));
 		assertThat(changed.body().path("substitute").path("name").asString()).isEqualTo("정하은");
 		assertThat(changed.body().path("reason").isNull()).isTrue();
+		JsonNode news = api.get("/teacher/news", kimToken).body().get(0);
+		assertThat(news.path("kind").asString()).as("바뀌기 전의 보강 교사").isEqualTo("SUBSTITUTION_CHANGED");
+		assertThat(news.path("detail").path("former").path("name").asString()).isEqualTo("김민수");
+		assertThat(news.path("detail").path("substitute").path("id").asString()).isEqualTo(jung);
+		assertThat(news.path("detail").path("lesson").path("teacher").path("name").asString()).isEqualTo("이서연");
+		assertThat(news.toString()).doesNotContain("병가");
 		assertThat(call(HttpMethod.PUT, "/substitutions/" + id, Map.of("substituteId", lee)).status()).isEqualTo(400);
 
 		// 빠진 이서연이 같은 시간의 다른 수업을 맡으면 원래 수업으로 돌아올 수 없다.
@@ -124,6 +135,7 @@ class SubstitutionTests {
 		assertThat(call(HttpMethod.DELETE, "/substitutions/" + other, null).status()).isEqualTo(204);
 		assertThat(call(HttpMethod.DELETE, "/substitutions/" + id, null).status()).isEqualTo(204);
 		assertThat(teacherDay(lee).path("lessons").size()).isEqualTo(1);
+		assertThat(api.newsKinds(jungToken).getFirst()).isEqualTo("SUBSTITUTION_CANCELLED");
 	}
 
 	@Test

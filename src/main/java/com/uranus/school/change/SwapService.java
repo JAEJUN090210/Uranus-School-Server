@@ -14,6 +14,11 @@ import com.uranus.school.change.SwapRepository.Label;
 import com.uranus.school.change.SwapRepository.Occurrence;
 import com.uranus.school.common.ApiException;
 import com.uranus.school.common.ErrorCode;
+import com.uranus.school.news.News.Audience;
+import com.uranus.school.news.News.Detail;
+import com.uranus.school.news.News.Kind;
+import com.uranus.school.news.News.Lesson;
+import com.uranus.school.news.NewsWriter;
 import com.uranus.school.school.SchoolRepository;
 import com.uranus.school.school.SchoolSettings.SwapApproval;
 
@@ -26,6 +31,8 @@ class SwapService {
 	/** 오늘부터 이만큼 안의 수업만 교체할 수 있다. */
 	private static final int WEEKS = 4;
 
+	private static final Audience NOBODY_ELSE = Audience.teachers(List.of());
+
 	private static final String CHANGED_MEANWHILE = "그사이 시간표가 바뀌어 반영하지 못했습니다. ";
 
 	private final SwapRepository swaps;
@@ -34,10 +41,13 @@ class SwapService {
 
 	private final SchoolRepository schools;
 
-	SwapService(SwapRepository swaps, DayPlanRepository plans, SchoolRepository schools) {
+	private final NewsWriter news;
+
+	SwapService(SwapRepository swaps, DayPlanRepository plans, SchoolRepository schools, NewsWriter news) {
 		this.swaps = swaps;
 		this.plans = plans;
 		this.schools = schools;
+		this.news = news;
 	}
 
 	/** 같은 학급에서 길이가 같은 다른 교사의 수업. 바꿀 수 없는 수업은 이유를 함께 알려준다. */
@@ -80,7 +90,9 @@ class SwapService {
 			throw notSwappable(problem);
 		});
 		Placed first = mine.startsAt().isBefore(peers.startsAt()) ? mine : peers;
-		return require(swaps.insert(requester, peers.originalTeachers().iterator().next(), input, ChangeClock.startOf(first)));
+		Swap swap = require(
+				swaps.insert(requester, peers.originalTeachers().iterator().next(), input, ChangeClock.startOf(first)));
+		return tell(Kind.SWAP_REQUESTED, toPeer(swap), swap);
 	}
 
 	/** 학교 설정이 상대 교사만 승인하는 방식이면 바로 반영한다. */
@@ -89,15 +101,15 @@ class SwapService {
 		requireStatus(swap, Status.PEER_PENDING);
 		if (schools.settings(schoolId).swapApproval() == SwapApproval.PEER_AND_ADMIN) {
 			swaps.update(id, Status.ADMIN_PENDING, null);
-			return require(id);
+			return tell(Kind.SWAP_ACCEPTED, Audience.ADMINS, require(id));
 		}
-		return apply(swap);
+		return apply(swap, Audience.ADMINS);
 	}
 
 	Swap reject(UUID accountId, UUID id, String note) {
 		Swap swap = lock(id, requireTeacher(accountId), false);
 		requireStatus(swap, Status.PEER_PENDING);
-		return close(id, Status.REJECTED, note);
+		return tell(Kind.SWAP_REJECTED, toRequester(swap), close(id, Status.REJECTED, note));
 	}
 
 	/** 요청한 교사는 반영하기 전까지 취소할 수 있다. */
@@ -110,12 +122,13 @@ class SwapService {
 	Swap approve(UUID id) {
 		Swap swap = lock(id);
 		requireStatus(swap, Status.ADMIN_PENDING);
-		return apply(swap);
+		return apply(swap, NOBODY_ELSE);
 	}
 
 	Swap giveBack(UUID id, String note) {
-		requireStatus(lock(id), Status.ADMIN_PENDING);
-		return close(id, Status.RETURNED, note);
+		Swap swap = lock(id);
+		requireStatus(swap, Status.ADMIN_PENDING);
+		return tell(Kind.SWAP_RETURNED, toBoth(swap), close(id, Status.RETURNED, note));
 	}
 
 	/** 반영한 교체를 되돌린다. 두 수업 중 하나라도 시작했으면 되돌릴 수 없다. */
@@ -131,7 +144,7 @@ class SwapService {
 		plan.collision(mine, peers).ifPresent(problem -> {
 			throw notSwappable(problem);
 		});
-		return close(id, Status.CANCELLED, note);
+		return tell(Kind.SWAP_UNDONE, toBoth(swap).and(toClass(swap)), close(id, Status.CANCELLED, note));
 	}
 
 	List<Swap> list(LocalDate from) {
@@ -147,15 +160,48 @@ class SwapService {
 		return from != null ? from : ChangeClock.today().minusWeeks(WEEKS);
 	}
 
-	/** 요청한 뒤에 시간표가 바뀌어 겹치면 반영하지 않고 취소한다. 취소한 이유는 note에 남는다. */
-	private Swap apply(Swap swap) {
+	/**
+	 * 요청한 뒤에 시간표가 바뀌어 겹치면 반영하지 않고 취소한다. 취소한 이유는 note에 남는다.
+	 *
+	 * @param others 두 교사와 그 반 말고도 반영한 것을 알릴 사람
+	 */
+	private Swap apply(Swap swap, Audience others) {
 		DayPlan plan = planOf(swap);
 		Optional<Placed> mine = plan.find(swap.requester().blockId(), swap.requester().date());
 		Optional<Placed> peers = plan.find(swap.peer().blockId(), swap.peer().date());
 		Problem problem = mine.isEmpty() || peers.isEmpty() ? Problem.ALREADY_CHANGED
 				: plan.swapProblem(mine.get(), peers.get()).orElse(null);
-		return problem == null ? close(swap.id(), Status.APPLIED, null)
-				: close(swap.id(), Status.CANCELLED, CHANGED_MEANWHILE + problem.message);
+		if (problem != null) {
+			return tell(Kind.SWAP_FAILED, toBoth(swap),
+					close(swap.id(), Status.CANCELLED, CHANGED_MEANWHILE + problem.message));
+		}
+		return tell(Kind.SWAP_APPLIED, toBoth(swap).and(toClass(swap)).and(others),
+				close(swap.id(), Status.APPLIED, null));
+	}
+
+	private Swap tell(Kind kind, Audience audience, Swap swap) {
+		news.write(kind, audience, Detail.swap(lesson(swap.requester()), lesson(swap.peer())));
+		return swap;
+	}
+
+	private static Lesson lesson(Swap.Side side) {
+		return new Lesson(side.date(), side.period(), side.length(), side.classes(), side.lesson(), side.teacher());
+	}
+
+	private static Audience toRequester(Swap swap) {
+		return Audience.teachers(List.of(swap.requester().teacher().id()));
+	}
+
+	private static Audience toPeer(Swap swap) {
+		return Audience.teachers(List.of(swap.peer().teacher().id()));
+	}
+
+	private static Audience toBoth(Swap swap) {
+		return toRequester(swap).and(toPeer(swap));
+	}
+
+	private static Audience toClass(Swap swap) {
+		return Audience.students(swap.requester().classes());
 	}
 
 	private DayPlan planOf(Swap swap) {

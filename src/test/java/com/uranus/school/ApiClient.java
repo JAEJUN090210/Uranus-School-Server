@@ -184,6 +184,11 @@ public class ApiClient {
 		throw new AssertionError("자동 편성이 끝나지 않았습니다: " + status);
 	}
 
+	/** 그 계정이 받은 소식의 종류. 최근 것부터이다. */
+	public List<String> newsKinds(String accessToken) {
+		return get("/teacher/news", accessToken).body().valueStream().map(item -> item.path("kind").asString()).toList();
+	}
+
 	/** 교사를 등록하고 계정을 발급한 응답. */
 	public Response newTeacher(TestSchool school, String loginId) {
 		Response teacher = post("/admin/teachers", school.adminToken(),

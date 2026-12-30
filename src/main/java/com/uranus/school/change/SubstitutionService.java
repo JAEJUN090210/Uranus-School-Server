@@ -2,11 +2,19 @@ package com.uranus.school.change;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import com.uranus.school.change.DayPlan.Placed;
 import com.uranus.school.common.ApiException;
 import com.uranus.school.common.ErrorCode;
+import com.uranus.school.common.Person;
+import com.uranus.school.news.News.Audience;
+import com.uranus.school.news.News.Detail;
+import com.uranus.school.news.News.Kind;
+import com.uranus.school.news.News.Lesson;
+import com.uranus.school.news.NewsWriter;
 
 import org.springframework.stereotype.Service;
 
@@ -18,9 +26,12 @@ class SubstitutionService {
 
 	private final DayPlanRepository plans;
 
-	SubstitutionService(SubstitutionRepository substitutions, DayPlanRepository plans) {
+	private final NewsWriter news;
+
+	SubstitutionService(SubstitutionRepository substitutions, DayPlanRepository plans, NewsWriter news) {
 		this.substitutions = substitutions;
 		this.plans = plans;
+		this.news = news;
 	}
 
 	Substitution assign(Substitution.Input input) {
@@ -31,7 +42,9 @@ class SubstitutionService {
 			throw ApiException.invalid("이 수업의 담당 교사가 아닙니다.");
 		}
 		requireFree(plan, input.substituteId(), lesson);
-		return require(substitutions.insert(input, blankToNull(input.reason())));
+		Substitution assigned = require(substitutions.insert(input, blankToNull(input.reason())));
+		tell(Kind.SUBSTITUTION_ASSIGNED, assigned, null);
+		return assigned;
 	}
 
 	Substitution change(UUID id, Substitution.Change change) {
@@ -46,7 +59,12 @@ class SubstitutionService {
 			requireFree(plan, change.substituteId(), lesson);
 		}
 		substitutions.update(id, change.substituteId(), blankToNull(change.reason()));
-		return require(id);
+		Substitution changed = require(id);
+		// 사유만 고쳤으면 알리지 않는다.
+		if (!current.substitute().id().equals(change.substituteId())) {
+			tell(Kind.SUBSTITUTION_CHANGED, changed, current.substitute());
+		}
+		return changed;
 	}
 
 	void cancel(UUID id) {
@@ -54,8 +72,22 @@ class SubstitutionService {
 		DayPlan plan = plans.dayOf(key.blockId(), key.date());
 		Placed lesson = requireUpcoming(plan, key.blockId(), key.date());
 		// 빠진 교사가 그사이 같은 시간의 다른 수업을 맡았을 수 있다.
-		requireNoLesson(plan, require(id).teacher().id(), lesson);
+		Substitution cancelled = require(id);
+		requireNoLesson(plan, cancelled.teacher().id(), lesson);
 		substitutions.delete(id);
+		tell(Kind.SUBSTITUTION_CANCELLED, cancelled, null);
+	}
+
+	/** 두 교사와 그 수업을 듣는 반에 알린다. 바뀌기 전의 보강 교사에게도 알린다. */
+	private void tell(Kind kind, Substitution item, Person former) {
+		List<UUID> teachers = Stream.of(item.teacher(), item.substitute(), former)
+			.filter(Objects::nonNull)
+			.map(Person::id)
+			.toList();
+		Lesson lesson = new Lesson(item.date(), item.period(), item.length(), item.classes(), item.lesson(),
+				item.teacher());
+		news.write(kind, Audience.teachers(teachers).and(Audience.students(item.classes())),
+				Detail.substitution(lesson, item.substitute(), former));
 	}
 
 	private SubstitutionRepository.Key lock(UUID id) {
