@@ -28,6 +28,7 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | `URANUS_OPERATOR_LOGIN_ID`, `URANUS_OPERATOR_PASSWORD` | 첫 운영자 계정. 운영자가 한 명도 없을 때만 사용하며 첫 로그인 때 비밀번호를 바꿔야 합니다. |
 | `URANUS_JWT_SECRET` | 액세스 토큰 서명 키(32바이트 이상). 없으면 시작할 때마다 임시 키를 만들므로 운영 환경에서는 반드시 설정합니다. |
 | `URANUS_GITHUB_CLIENT_ID`, `URANUS_GITHUB_CLIENT_SECRET` | 개발자 포털의 로그인에 쓰는 GitHub OAuth 앱. 없으면 개발자만 로그인할 수 없고 나머지는 그대로 동작합니다. |
+| `URANUS_FIREBASE_KEY` | 모바일 푸시 알림에 쓰는 Firebase 서비스 계정의 키 파일을 Base64로 바꾼 값. 없으면 푸시만 보내지 않습니다. 아래 "푸시 알림" 참고 |
 
 ## 배포
 
@@ -70,6 +71,7 @@ Nginx Proxy Manager에서는 Proxy Host를 만들어 도메인을 `http://서버
 | `/api/v1/teacher/requests` | 교사 | 대강과 보강 신청, 대신할 교사의 수락과 거절, 신청 취소 |
 | `/api/v1/teacher/swaps` | 교사 | 바꿀 수 있는 수업(`/options`), 교체 요청, 수락(`/acceptance`), 거절(`/rejection`), 요청 취소(`/withdrawal`) |
 | `/api/v1/teacher/news` | 교사, 학교 관리자 | 나에게 온 소식 |
+| `/api/v1/student/device`, `/teacher/device` | 학생, 교사, 학교 관리자 | 푸시 알림을 받을 기기의 등록(PUT)과 해제 |
 | `/api/v1/teacher/notices` | 교사, 학교 관리자 | 공지 조회, 작성, 수정, 삭제 |
 | `/api/v1/admin/notices/{id}/pin` | 학교 관리자 | 공지 고정과 해제 |
 | `/api/v1/admin/swaps` | 학교 관리자 | 교체 승인(`/approval`), 반려(`/return`), 반영한 교체 되돌리기(`/cancellation`) |
@@ -160,10 +162,26 @@ Nginx Proxy Manager에서는 Proxy Host를 만들어 도메인을 `http://서버
 
 앱이 알림으로 보여줄 일을 `news`에 남깁니다. 그 일을 저장하는 트랜잭션에서 `NewsWriter`로 함께 적습니다.
 
-- `/news`는 최근 하루의 소식을 모두 보냅니다. 앱이 1분마다 확인하고 처음 보는 `id`만 알립니다. 어디까지 받았는지와 학생의 기기는 서버에 저장하지 않습니다.
+- `/news`는 최근 하루의 소식을 모두 보냅니다. 앱이 1분마다 확인하고 처음 보는 `id`만 알립니다. 어디까지 받았는지는 서버에 저장하지 않습니다.
 - 받는 사람은 소식을 적을 때 정합니다. 스스로 한 일은 본인에게 보내지 않습니다.
 - 문장은 앱이 만듭니다. 서버는 종류(`kind`)와 수업, 날짜 같은 내용(`detail`)만 보냅니다. 사유는 담지 않고, 학생에게는 교사 이름도 보내지 않습니다.
 - 30일이 지난 소식은 그 학교에 새 소식을 적을 때 지웁니다.
+
+## 푸시 알림
+
+소식을 적을 때 `push_queue`에도 넣고, `PushSender`가 꺼내서 받을 기기마다 Firebase로 보냅니다. 받는 사람은 `/news`와 같습니다.
+
+- 앱을 열 때마다 `PUT /student/device`나 `/teacher/device`로 등록합니다. 기기 주소(`address`)는 Firebase 설치 ID입니다. 받을 알림이 없으면 등록을 지웁니다.
+- 학생은 학년과 반만, 교사는 로그인만 연결합니다. 교사가 로그아웃하거나 비밀번호를 바꾸거나 계정이 정지되면 등록도 함께 지워집니다. 학교 코드를 다시 발급하면 그 학교 학생의 등록을 모두 지웁니다.
+- 문장은 서버가 만듭니다(`PushText`). PC 앱의 알림과 같게 쓰되 잠금 화면에 보이고 Google을 거치므로 교사 이름과 사유는 적지 않습니다.
+- 앱을 지운 기기는 Firebase의 답을 받고 지웁니다. 90일 동안 앱을 열지 않은 기기도 지웁니다.
+- 잠시 보낼 수 없으면 간격을 늘려 가며 모두 네 번까지 시도합니다. 1시간이 지난 소식은 보내지 않습니다.
+
+Firebase 콘솔의 프로젝트 설정 → 서비스 계정에서 받은 키 파일을 다음과 같이 바꿔 `URANUS_FIREBASE_KEY`에 넣습니다. 운영 환경에서는 Portainer의 스택 환경 변수에 넣고 다시 배포합니다. 이 키가 있으면 누구나 알림을 보낼 수 있으므로 저장소에 올리지 않습니다.
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("키 파일의 경로")) | Set-Clipboard
+```
 
 ## 개발자와 API 키
 

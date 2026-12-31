@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import com.uranus.school.common.ApiException;
 import com.uranus.school.common.ErrorCode;
 import com.uranus.school.database.DatabaseScope;
+import com.uranus.school.push.PushDeviceRepository;
 
 @Service
 class SchoolService {
@@ -20,9 +21,12 @@ class SchoolService {
 
 	private final SchoolRepository schools;
 
-	SchoolService(DatabaseScope scope, SchoolRepository schools) {
+	private final PushDeviceRepository devices;
+
+	SchoolService(DatabaseScope scope, SchoolRepository schools, PushDeviceRepository devices) {
 		this.scope = scope;
 		this.schools = schools;
+		this.devices = devices;
 	}
 
 	List<School> list() {
@@ -49,11 +53,12 @@ class SchoolService {
 		});
 	}
 
-	/** 기존 코드는 바로 쓸 수 없게 된다. 이미 로그인한 교사는 로그아웃되지 않는다. */
+	/** 기존 코드는 바로 쓸 수 없게 되고, 그 코드로 받던 학생의 알림도 멈춘다. 이미 로그인한 교사는 로그아웃되지 않는다. */
 	School reissueCode(UUID schoolId) {
-		return withUniqueCode(
-				() -> scope.school(schoolId, () -> schools.updateCode(schoolId, SchoolCodes.generate())))
-			.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+		return withUniqueCode(() -> scope.school(schoolId, () -> {
+			devices.deleteStudents();
+			return schools.updateCode(schoolId, SchoolCodes.generate());
+		})).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 	}
 
 	private static <T> T withUniqueCode(Supplier<T> work) {

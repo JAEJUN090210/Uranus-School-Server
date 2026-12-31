@@ -184,7 +184,7 @@ class AuthService {
 
 	private Tokens tokens(Account account, boolean mustChangePassword, RefreshToken refreshToken) {
 		String accessToken = accessTokens.issue(account.id(), account.role().name(), account.schoolId(),
-				mustChangePassword);
+				refreshToken.sessionId(), mustChangePassword);
 		return new Tokens(accessToken, accessTokens.ttlSeconds(), refreshToken.value(), mustChangePassword);
 	}
 

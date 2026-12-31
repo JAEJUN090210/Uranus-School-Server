@@ -27,10 +27,10 @@ public class AccessTokens {
 	}
 
 	public String issueForDeveloper(UUID developerId) {
-		return issue(developerId, DEVELOPER, null, false);
+		return issue(developerId, DEVELOPER, null, null, false);
 	}
 
-	String issue(UUID subject, String role, UUID schoolIdOrNull, boolean mustChangePassword) {
+	String issue(UUID subject, String role, UUID schoolIdOrNull, UUID sessionIdOrNull, boolean mustChangePassword) {
 		Instant now = Instant.now();
 		JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
 			.subject(subject.toString())
@@ -40,6 +40,9 @@ public class AccessTokens {
 			.claim(CurrentAccount.MUST_CHANGE_PASSWORD, mustChangePassword);
 		if (schoolIdOrNull != null) {
 			claims.claim(CurrentAccount.SCHOOL_ID, schoolIdOrNull.toString());
+		}
+		if (sessionIdOrNull != null) {
+			claims.claim(CurrentAccount.SESSION_ID, sessionIdOrNull.toString());
 		}
 		return jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
 			.getTokenValue();

@@ -118,6 +118,22 @@ public class ApiClient {
 	public record StudentResponse(int status, JsonNode body, String etag, String cacheControl) {
 	}
 
+	/** 학생의 기기 등록과 해제. 학교 코드가 null이면 보내지 않는다. */
+	public int studentDevice(HttpMethod method, String schoolCode, Map<String, ?> body) {
+		var request = MockMvcRequestBuilders.request(method, "/api/v1/student/device")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(json.writeValueAsString(body));
+		if (schoolCode != null) {
+			request.header("X-School-Code", schoolCode);
+		}
+		try {
+			return mockMvc.perform(request).andReturn().getResponse().getStatus();
+		}
+		catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
 	/** API 키를 쓰는 외부 프로그램의 요청. 키나 학교 코드가 null이면 보내지 않는다. */
 	public OpenResponse open(HttpMethod method, String path, String key, String schoolCode, String etag) {
 		var request = MockMvcRequestBuilders.request(method, "/api/open/v1" + path);
