@@ -12,10 +12,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.uranus.school.developer.ApiKey.Calls;
 import com.uranus.school.developer.ApiKey.Owner;
 import com.uranus.school.developer.ApiKey.Request;
 import com.uranus.school.developer.ApiKey.SchoolName;
 import com.uranus.school.developer.ApiKey.Status;
+import com.uranus.school.open.ApiPermission;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -30,14 +32,19 @@ class ApiKeyRepository {
 			       d.id as developer_id, d.github_login, d.name as developer_name,
 			       s.id as school_id, s.name as school_name,
 			       r.id as request_id, r.permissions as requested, r.purpose, r.status, r.reason,
-			       r.created_at as requested_at, r.decided_at
+			       r.created_at as requested_at, r.decided_at, u.today, u.recent
 			from api_key k
 			join developer d on d.id = k.developer_id
 			join school s on s.id = k.school_id
 			left join lateral (
 			    select * from api_key_request where key_id = k.id order by created_at desc, id desc limit 1
 			) r on true
-			""";
+			cross join lateral (
+			    select coalesce(sum(calls) filter (where day = t.today), 0) as today, coalesce(sum(calls), 0) as recent
+			    from api_key_usage, (select cast(now() at time zone 'Asia/Seoul' as date) as today) t
+			    where key_id = k.id and day > t.today - %d
+			) u
+			""".formatted(ApiKeyUsageRepository.SHOWN_DAYS);
 
 	private static final String ORDER = " order by k.created_at desc, k.id desc";
 
@@ -59,6 +66,23 @@ class ApiKeyRepository {
 			.param("hint", hint)
 			.query(UUID.class)
 			.single();
+	}
+
+	/** 키로 조회할 때 확인할 것. */
+	record Credential(UUID id, UUID schoolId, Set<ApiPermission> permissions, boolean stopped, boolean blocked) {
+	}
+
+	Optional<Credential> findBySecret(String secretHash) {
+		return jdbc.sql("""
+				select k.id, k.school_id, k.permissions, d.blocked_at is not null as blocked,
+				       k.school_stopped_at is not null or k.operator_stopped_at is not null as stopped
+				from api_key k join developer d on d.id = k.developer_id
+				where k.secret_hash = :hash
+				""")
+			.param("hash", secretHash)
+			.query((rs, _) -> new Credential(rs.getObject("id", UUID.class), rs.getObject("school_id", UUID.class),
+					permissions(rs, "permissions"), rs.getBoolean("stopped"), rs.getBoolean("blocked")))
+			.optional();
 	}
 
 	Optional<ApiKey> find(UUID id) {
@@ -172,7 +196,7 @@ class ApiKeyRepository {
 				new Owner(rs.getObject("developer_id", UUID.class), rs.getString("github_login"),
 						rs.getString("developer_name")),
 				new SchoolName(rs.getObject("school_id", UUID.class), rs.getString("school_name")),
-				permissions(rs, "permissions"), request,
+				permissions(rs, "permissions"), request, new Calls(rs.getInt("today"), rs.getInt("recent")),
 				Stop.of(rs.getObject("school_stopped_at", OffsetDateTime.class), rs.getString("school_stop_reason")),
 				Stop.of(rs.getObject("operator_stopped_at", OffsetDateTime.class),
 						rs.getString("operator_stop_reason")),

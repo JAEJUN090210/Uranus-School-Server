@@ -59,6 +59,12 @@ public class ApiException extends RuntimeException {
 		return new ApiException(ErrorCode.NOT_SWAPPABLE, message, Map.of("problem", problem));
 	}
 
+	/** 어떤 승인이 필요한지 함께 알려준다. */
+	public static ApiException permissionRequired(String permission) {
+		return new ApiException(ErrorCode.API_PERMISSION_REQUIRED, ErrorCode.API_PERMISSION_REQUIRED.message,
+				Map.of("permission", permission));
+	}
+
 	Map<String, Object> properties() {
 		return properties;
 	}

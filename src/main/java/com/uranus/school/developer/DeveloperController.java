@@ -5,7 +5,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
+import com.uranus.school.common.ApiException;
+import com.uranus.school.common.ErrorCode;
 import com.uranus.school.database.DatabaseScope;
+import com.uranus.school.open.ApiPermission;
 import com.uranus.school.school.School;
 import com.uranus.school.viewing.StudentAccess;
 
@@ -37,15 +40,18 @@ class DeveloperController {
 
 	private final ApiKeyRepository keys;
 
+	private final ApiKeyUsageRepository usage;
+
 	private final StudentAccess schools;
 
 	private final DatabaseScope scope;
 
-	DeveloperController(DeveloperAuthService auth, ApiKeyService service, ApiKeyRepository keys, StudentAccess schools,
-			DatabaseScope scope) {
+	DeveloperController(DeveloperAuthService auth, ApiKeyService service, ApiKeyRepository keys,
+			ApiKeyUsageRepository usage, StudentAccess schools, DatabaseScope scope) {
 		this.auth = auth;
 		this.service = service;
 		this.keys = keys;
+		this.usage = usage;
 		this.schools = schools;
 		this.scope = scope;
 	}
@@ -108,6 +114,15 @@ class DeveloperController {
 		School school = schools.find(request.schoolCode(), http);
 		return call(jwt, developerId -> service.create(developerId, school.id(), request.name(), request.permissions(),
 				request.purpose()));
+	}
+
+	/** 오늘까지 30일의 하루 호출 수. */
+	@GetMapping("/keys/{id}/usage")
+	List<ApiKeyUsageRepository.Day> usage(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+		return call(jwt, _ -> {
+			keys.find(id).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+			return usage.days(id);
+		});
 	}
 
 	@PostMapping("/keys/{id}/secret")

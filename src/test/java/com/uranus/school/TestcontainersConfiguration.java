@@ -3,6 +3,7 @@ package com.uranus.school;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -13,6 +14,21 @@ class TestcontainersConfiguration {
 	@ServiceConnection
 	PostgreSQLContainer postgresContainer() {
 		return new PostgreSQLContainer(DockerImageName.parse("postgres:18-alpine"));
+	}
+
+	@Bean
+	FakeGithub fakeGithub() {
+		return new FakeGithub();
+	}
+
+	@Bean
+	DynamicPropertyRegistrar githubProperties(FakeGithub github) {
+		return registry -> {
+			registry.add("uranus.github.client-id", () -> FakeGithub.CLIENT_ID);
+			registry.add("uranus.github.client-secret", () -> FakeGithub.CLIENT_SECRET);
+			registry.add("uranus.github.login-url", github::url);
+			registry.add("uranus.github.api-url", github::url);
+		};
 	}
 
 }

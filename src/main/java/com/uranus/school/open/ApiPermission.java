@@ -1,4 +1,4 @@
-package com.uranus.school.developer;
+package com.uranus.school.open;
 
 /** 학교 관리자가 승인해야 하는 조회. 학생 앱과 같은 조회는 모든 키가 할 수 있으므로 여기에 없다. */
 public enum ApiPermission {

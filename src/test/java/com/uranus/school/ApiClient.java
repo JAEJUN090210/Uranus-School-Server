@@ -118,6 +118,38 @@ public class ApiClient {
 	public record StudentResponse(int status, JsonNode body, String etag, String cacheControl) {
 	}
 
+	/** API 키를 쓰는 외부 프로그램의 요청. 키나 학교 코드가 null이면 보내지 않는다. */
+	public OpenResponse open(HttpMethod method, String path, String key, String schoolCode, String etag) {
+		var request = MockMvcRequestBuilders.request(method, "/api/open/v1" + path);
+		if (key != null) {
+			request.header("Authorization", "Bearer " + key);
+		}
+		if (schoolCode != null) {
+			request.header("X-School-Code", schoolCode);
+		}
+		if (etag != null) {
+			request.header("If-None-Match", etag);
+		}
+		try {
+			var response = mockMvc.perform(request).andReturn().getResponse();
+			String content = response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+			return new OpenResponse(response.getStatus(),
+					content.isEmpty() ? json.createObjectNode() : json.readTree(content), response.getHeader("ETag"),
+					response.getHeader("Retry-After"));
+		}
+		catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	public record OpenResponse(int status, JsonNode body, String etag, String retryAfter) {
+
+		public String code() {
+			return body.path("code").asString();
+		}
+
+	}
+
 	public Response get(String path, String accessToken) {
 		return call(HttpMethod.GET, path, accessToken, null);
 	}

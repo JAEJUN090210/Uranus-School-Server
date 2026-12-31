@@ -10,6 +10,7 @@ import com.uranus.school.common.ApiException;
 import com.uranus.school.common.ErrorCode;
 import com.uranus.school.developer.ApiKey.Issued;
 import com.uranus.school.developer.ApiKey.Status;
+import com.uranus.school.open.ApiPermission;
 
 import org.springframework.stereotype.Service;
 
