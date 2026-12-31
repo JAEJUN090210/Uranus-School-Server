@@ -32,19 +32,21 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 ## 배포
 
 `main`에 병합하면 GitHub Actions가 이미지를 `ghcr.io/jaejun090210/uranus-school-server:latest`로 올립니다.
-`compose.prod.yaml`은 이 이미지를 PostgreSQL, Caddy(HTTPS)와 함께 실행합니다.
+`compose.prod.yaml`은 이 이미지를 PostgreSQL과 함께 실행합니다. HTTPS는 앞에 둔 Nginx Proxy Manager가 처리합니다.
 
 Portainer에서는 Stacks → Add stack → Git Repository에서 이 저장소와 `compose.prod.yaml`을 지정하고 환경 변수를 입력합니다.
 업데이트할 때는 스택의 Pull and redeploy에서 Re-pull image and redeploy를 켭니다.
+
+Nginx Proxy Manager에서는 Proxy Host를 만들어 도메인을 `http://서버의 내부 IP:3020`으로 연결하고 SSL 인증서를 발급합니다.
 
 위의 설정과 함께 다음 환경 변수가 필요합니다. `URANUS_JWT_SECRET`도 반드시 넣어야 합니다.
 
 | 환경 변수 | 설명 |
 |---|---|
-| `API_ADDRESS` | 서버의 도메인. HTTPS 인증서를 자동으로 발급합니다. 로컬에서 시험할 때는 `http://localhost`를 적습니다. |
+| `SERVER_PORT` | 프록시가 연결할 포트. 없으면 3020입니다. |
 | `DB_PASSWORD` | PostgreSQL 비밀번호. 처음 실행할 때 정해지며, 나중에 이 값만 바꾸면 접속할 수 없습니다. |
 
-8080과 5432 포트는 외부에 열지 않습니다. 데이터는 `postgres-data` 볼륨에 있으며 자동으로 백업하지 않습니다.
+`SERVER_PORT`는 HTTPS가 아니므로 인터넷에 바로 열지 않습니다. 데이터는 `postgres-data` 볼륨에 있으며 자동으로 백업하지 않습니다.
 
 ## API
 

@@ -22,6 +22,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # HTTPS는 앞에 둔 Nginx Proxy Manager가 처리한다. 이 포트를 인터넷에 바로 열지 않는다.
+    ports:
+      - "${SERVER_PORT:-3020}:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/uranus_school
       SPRING_DATASOURCE_USERNAME: uranus
@@ -32,18 +35,5 @@ services:
       URANUS_GITHUB_CLIENT_ID: ${URANUS_GITHUB_CLIENT_ID:-}
       URANUS_GITHUB_CLIENT_SECRET: ${URANUS_GITHUB_CLIENT_SECRET:-}
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on: [server]
-    # 도메인을 적으면 HTTPS 인증서를 자동으로 발급한다.
-    command: caddy reverse-proxy --from ${API_ADDRESS:?} --to server:8080
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - caddy-data:/data
-
 volumes:
   postgres-data:
-  caddy-data:
