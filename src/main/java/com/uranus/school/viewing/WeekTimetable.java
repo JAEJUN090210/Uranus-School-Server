@@ -61,6 +61,11 @@ public record WeekTimetable(List<Day> days) {
 
 	}
 
+	/** 교사 이름은 그대로 두고 수업을 삭제한 이유만 뺀다. */
+	WeekTimetable withoutReasons() {
+		return forStudents(UnaryOperator.identity());
+	}
+
 	/** 교사 이름은 학교 설정에 따라 바꾸고, 수업을 삭제한 이유는 뺀다. */
 	WeekTimetable forStudents(UnaryOperator<List<String>> names) {
 		return new WeekTimetable(days.stream()

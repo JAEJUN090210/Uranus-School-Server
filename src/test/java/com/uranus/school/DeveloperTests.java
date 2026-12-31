@@ -19,19 +19,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /** 개발자 포털의 로그인, API 키 발급, 학교의 승인, 운영자의 제한. */
 @IntegrationTest
 class DeveloperTests {
 
-	private static final FakeGithub GITHUB = new FakeGithub();
-
 	private static final AtomicLong IDS = new AtomicLong(1000);
 
 	@Autowired
 	private ApiClient api;
+
+	@Autowired
+	private FakeGithub github;
 
 	@Autowired
 	private DatabaseScope scope;
@@ -42,14 +41,6 @@ class DeveloperTests {
 	private TestSchool school;
 
 	private String developer;
-
-	@DynamicPropertySource
-	static void github(DynamicPropertyRegistry registry) {
-		registry.add("uranus.github.client-id", () -> FakeGithub.CLIENT_ID);
-		registry.add("uranus.github.client-secret", () -> FakeGithub.CLIENT_SECRET);
-		registry.add("uranus.github.login-url", GITHUB::url);
-		registry.add("uranus.github.api-url", GITHUB::url);
-	}
 
 	@BeforeEach
 	void prepare() {
@@ -66,7 +57,7 @@ class DeveloperTests {
 
 		Response first = login(id, "octo", "null");
 		assertThat(first.status()).isEqualTo(200);
-		assertThat(GITHUB.lastForm()).contains("client_secret=" + FakeGithub.CLIENT_SECRET, "code_verifier=verifier",
+		assertThat(github.lastForm()).contains("client_secret=" + FakeGithub.CLIENT_SECRET, "code_verifier=verifier",
 				"redirect_uri=http%3A%2F%2Flocalhost%3A3001%2Fcallback");
 		JsonNode me = api.get("/developer/me", first.text("accessToken")).body();
 		assertThat(me.path("githubLogin").asString()).isEqualTo("octo");
@@ -319,7 +310,7 @@ class DeveloperTests {
 
 	private Response login(long id, String login, String nameJson) {
 		String code = UUID.randomUUID().toString();
-		GITHUB.allow(code, id, login, nameJson);
+		github.allow(code, id, login, nameJson);
 		return githubLogin(code);
 	}
 
