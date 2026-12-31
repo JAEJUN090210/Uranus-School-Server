@@ -10,14 +10,13 @@ import java.util.UUID;
 import com.uranus.school.account.Role;
 import com.uranus.school.auth.CurrentAccount;
 import com.uranus.school.common.ApiException;
+import com.uranus.school.common.ClassTarget;
 import com.uranus.school.common.ErrorCode;
-import com.uranus.school.masterdata.SchoolClass;
 import com.uranus.school.masterdata.TermRepository;
 import com.uranus.school.news.News.Audience;
 import com.uranus.school.news.News.Detail;
 import com.uranus.school.news.News.Kind;
 import com.uranus.school.news.NewsWriter;
-import com.uranus.school.notice.Notice.Target;
 import com.uranus.school.school.SchoolSettings.TeacherNameVisibility;
 import com.uranus.school.viewing.TeacherNames;
 
@@ -68,15 +67,13 @@ class NoticeService {
 
 	Notice write(CurrentAccount author, Notice.Input input) {
 		UUID term = currentTerm().orElseThrow(() -> new ApiException(ErrorCode.NO_TERM));
-		List<Target> targets = targets(author, term, input);
+		List<ClassTarget> targets = targets(author, term, input);
 		Notice notice = require(notices.insert(term, author.id(), input.title().strip(), input.body().strip(),
 				input.wholeSchool(), targets), author);
 		// 새 공지는 학생에게만 알린다.
 		news.write(Kind.NOTICE_POSTED,
 				input.wholeSchool() ? Audience.ALL_STUDENTS
-						: Audience.students(targets.stream()
-							.map(target -> target.grade() + (target.number() == null ? "" : "-" + target.number()))
-							.toList()),
+						: Audience.students(targets.stream().map(ClassTarget::label).toList()),
 				Detail.notice(notice.id(), notice.title()));
 		return notice;
 	}
@@ -87,7 +84,7 @@ class NoticeService {
 		if (!key.authorId().equals(author.id())) {
 			throw new ApiException(ErrorCode.FORBIDDEN);
 		}
-		List<Target> targets = targets(author, key.termId(), input);
+		List<ClassTarget> targets = targets(author, key.termId(), input);
 		notices.update(id, input.title().strip(), input.body().strip(), input.wholeSchool(), targets);
 		return require(id, author);
 	}
@@ -110,30 +107,15 @@ class NoticeService {
 		return require(id, admin);
 	}
 
-	/** 학교 전체는 관리자만 고를 수 있다. 학년 전체를 고르면 그 학년의 반은 따로 저장하지 않는다. */
-	private List<Target> targets(CurrentAccount author, UUID term, Notice.Input input) {
+	/** 학교 전체는 관리자만 고를 수 있다. */
+	private List<ClassTarget> targets(CurrentAccount author, UUID term, Notice.Input input) {
 		if (input.wholeSchool()) {
 			if (author.role() != Role.SCHOOL_ADMIN) {
 				throw new ApiException(ErrorCode.FORBIDDEN);
 			}
 			return List.of();
 		}
-		if (input.targets().isEmpty()) {
-			throw ApiException.invalid("공지를 볼 학년이나 반을 골라 주세요.");
-		}
-		List<SchoolClass> classes = terms.classes(term);
-		for (Target target : input.targets()) {
-			if (classes.stream()
-				.noneMatch(item -> item.grade() == target.grade()
-						&& (target.number() == null || item.number() == target.number()))) {
-				throw ApiException.invalid("이번 학기에 없는 학년이나 반입니다.");
-			}
-		}
-		return input.targets()
-			.stream()
-			.distinct()
-			.filter(target -> target.number() == null || !input.targets().contains(new Target(target.grade(), null)))
-			.toList();
+		return terms.requireTargets(term, input.targets(), "공지를 볼 학년이나 반을 골라 주세요.");
 	}
 
 	/** 고정한 수를 세는 동안 다른 공지가 고정되지 않게 학기를 잠근다. */

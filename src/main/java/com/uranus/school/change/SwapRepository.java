@@ -145,6 +145,14 @@ class SwapRepository {
 			.list();
 	}
 
+	/** 그 날 수업이 들어 있고 아직 되돌릴 수 있는 요청과 교체. */
+	List<Swap> active(LocalDate date) {
+		return jdbc.sql(SWAPS + """
+				where :date in (s.requester_date, s.peer_date) and s.expires_at > now()
+				  and s.status in ('PEER_PENDING', 'ADMIN_PENDING', 'APPLIED')
+				""" + ORDER).param("date", date).query(SwapRepository::swap).list();
+	}
+
 	List<Swap> listOf(UUID teacherId, LocalDate from) {
 		return jdbc.sql(SWAPS + """
 				where greatest(s.requester_date, s.peer_date) >= :from and :teacherId in (s.requester_id, s.peer_id)

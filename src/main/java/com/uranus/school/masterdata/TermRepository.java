@@ -11,6 +11,9 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 
+import com.uranus.school.common.ApiException;
+import com.uranus.school.common.ClassTarget;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -139,6 +142,25 @@ public class TermRepository {
 			.param("termId", termId)
 			.query(SchoolClass.class)
 			.list();
+	}
+
+	/** 학기에 있는 학년과 반인지 확인한다. 학년 전체가 있으면 그 학년의 반은 뺀다. */
+	public List<ClassTarget> requireTargets(UUID termId, List<ClassTarget> targets, String emptyMessage) {
+		if (targets.isEmpty()) {
+			throw ApiException.invalid(emptyMessage);
+		}
+		List<SchoolClass> classes = classes(termId);
+		for (ClassTarget target : targets) {
+			if (classes.stream()
+				.noneMatch(item -> item.grade() == target.grade()
+						&& (target.number() == null || item.number() == target.number()))) {
+				throw ApiException.invalid("이번 학기에 없는 학년이나 반입니다.");
+			}
+		}
+		return targets.stream()
+			.distinct()
+			.filter(target -> target.number() == null || !targets.contains(new ClassTarget(target.grade(), null)))
+			.toList();
 	}
 
 	SchoolClass insertClass(UUID termId, SchoolClass.Input input) {

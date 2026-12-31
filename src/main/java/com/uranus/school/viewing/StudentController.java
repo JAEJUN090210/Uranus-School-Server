@@ -52,7 +52,7 @@ class StudentController {
 		return etags.respond(access.inSchool(code, request, school -> {
 			var visibility = schools.settings(school.id()).teacherNameVisibility();
 			return weeks.week(new Target.OfClass(grade, number), date, false)
-				.mapTeachers(names -> TeacherNames.forStudents(names, visibility));
+				.forStudents(names -> TeacherNames.forStudents(names, visibility));
 		}));
 	}
 

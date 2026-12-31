@@ -147,6 +147,12 @@ class SwapService {
 		return tell(Kind.SWAP_UNDONE, toBoth(swap).and(toClass(swap)), close(id, Status.CANCELLED, note));
 	}
 
+	/** 다른 일 때문에 취소된 요청이나 교체를 알린다. swap은 취소하기 전의 것이다. */
+	void tellCancelled(Swap swap) {
+		boolean applied = swap.status() == Status.APPLIED;
+		tell(applied ? Kind.SWAP_UNDONE : Kind.SWAP_FAILED, applied ? toBoth(swap).and(toClass(swap)) : toBoth(swap), swap);
+	}
+
 	List<Swap> list(LocalDate from) {
 		return swaps.list(fromOrRecent(from));
 	}

@@ -23,11 +23,19 @@ final class ChangeClock {
 	}
 
 	static boolean isUpcoming(Placed lesson) {
-		return lesson.startsAt().isAfter(LocalDateTime.now(CLOCK));
+		return isUpcoming(lesson.startsAt());
+	}
+
+	private static boolean isUpcoming(LocalDateTime startsAt) {
+		return startsAt.isAfter(LocalDateTime.now(CLOCK));
 	}
 
 	static void requireUpcoming(Placed lesson) {
-		if (!isUpcoming(lesson)) {
+		requireUpcoming(lesson.startsAt());
+	}
+
+	static void requireUpcoming(LocalDateTime startsAt) {
+		if (!isUpcoming(startsAt)) {
 			throw new ApiException(ErrorCode.LESSON_STARTED);
 		}
 	}
