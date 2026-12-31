@@ -33,7 +33,7 @@ public final class DailyLessons {
 			""";
 
 	/**
-	 * 분반 하나를 그 날 실제로 가르치는 교사. 보강이 아니면 teacher_id와 original_id가 같다.
+	 * 분반 하나를 그 날 실제로 가르치는 교사. 대강이 아니면 teacher_id와 original_id가 같다.
 	 * daily와 timetable_section s가 있는 자리에서 "from " + TEACHERS + " x"처럼 쓴다.
 	 */
 	public static final String TEACHERS = """

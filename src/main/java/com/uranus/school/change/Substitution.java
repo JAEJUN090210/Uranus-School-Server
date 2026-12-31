@@ -23,11 +23,11 @@ public record Substitution(UUID id, UUID blockId, LocalDate date, int period, in
 	/** date는 주간 시간표대로라면 수업하는 날이다. 교체로 옮긴 수업도 원래 날짜로 찾는다. */
 	record Input(@NotNull(message = "수업을 선택해 주세요.") UUID blockId, @NotNull(message = "날짜를 선택해 주세요.") LocalDate date,
 			@NotNull(message = "수업할 수 없는 교사를 선택해 주세요.") UUID teacherId,
-			@NotNull(message = "보강할 교사를 선택해 주세요.") UUID substituteId,
+			@NotNull(message = "대강할 교사를 선택해 주세요.") UUID substituteId,
 			@Size(max = 200, message = "사유는 200자까지 쓸 수 있습니다.") String reason) {
 	}
 
-	record Change(@NotNull(message = "보강할 교사를 선택해 주세요.") UUID substituteId,
+	record Change(@NotNull(message = "대강할 교사를 선택해 주세요.") UUID substituteId,
 			@Size(max = 200, message = "사유는 200자까지 쓸 수 있습니다.") String reason) {
 	}
 

@@ -222,7 +222,7 @@ class TimetableService {
 		return TimetableChecker.options(units, moving, conditions.load(schoolId, timetable.termId()));
 	}
 
-	/** cancelChanges가 false이면, 취소될 보강이나 교체가 있을 때 목록을 알리고 공개하지 않는다. */
+	/** cancelChanges가 false이면, 취소될 대강이나 교체가 있을 때 목록을 알리고 공개하지 않는다. */
 	Timetable publish(UUID schoolId, UUID id, LocalDate effectiveFrom, boolean cancelChanges) {
 		UUID termId = require(id).termId();
 		Term term = terms.findForUpdate(termId).orElseThrow();

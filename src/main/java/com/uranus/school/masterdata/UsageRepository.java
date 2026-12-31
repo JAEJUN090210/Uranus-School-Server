@@ -62,7 +62,7 @@ class UsageRepository {
 				    select from timetable_section_teacher st join timetable_section s on s.id = st.section_id
 				    join timetable_lesson tl on tl.id = s.lesson_id where tl.timetable_id = tt.id and st.teacher_id = :id)
 				union all
-				select to_char(sub.date, 'YYYY-MM-DD') || ' 보강' from substitution sub where sub.substitute_id = :id
+				select to_char(sub.date, 'YYYY-MM-DD') || ' 대강' from substitution sub where sub.substitute_id = :id
 				""");
 	}
 

@@ -15,7 +15,7 @@ public record WeekTimetable(List<Day> days) {
 	 * @param inTerm 학기 중인 날인지. 학기 중인데 publishedAt이 null이면 아직 공개한 시간표가 없다.
 	 * @param publishedAt 이 날 적용되는 시간표를 공개한 때
 	 * @param periods 이 날 수업하는 교시의 시각
-	 * @param removed 원래 이 날 하는 수업이지만 하지 않는 수업. 교체로 다른 때 하거나(movedTo), 교사의 시간표라면 보강으로 다른
+	 * @param removed 원래 이 날 하는 수업이지만 하지 않는 수업. 교체로 다른 때 하거나(movedTo), 교사의 시간표라면 대강으로 다른
 	 * 교사가 맡았다.
 	 */
 	public record Day(LocalDate date, boolean inTerm, OffsetDateTime publishedAt, List<Period> periods,
@@ -43,7 +43,7 @@ public record WeekTimetable(List<Day> days) {
 	 * room이 null이면 교실을 정하지 않았다.
 	 *
 	 * @param teachers 그 날 실제로 수업하는 교사
-	 * @param originalTeachers 보강이면 원래 담당 교사, 아니면 null
+	 * @param originalTeachers 대강이면 원래 담당 교사, 아니면 null
 	 */
 	public record Section(UUID subjectId, String subject, String shortName, String room, List<String> teachers,
 			List<String> originalTeachers) {

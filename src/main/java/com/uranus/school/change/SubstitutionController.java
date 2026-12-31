@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 학교 관리자: 보강 배정. 교사: 자신과 관련된 보강 확인. */
+/** 학교 관리자: 대강 배정. 교사: 자신과 관련된 대강 확인. */
 @RestController
 @RequestMapping("/api/v1")
 class SubstitutionController {

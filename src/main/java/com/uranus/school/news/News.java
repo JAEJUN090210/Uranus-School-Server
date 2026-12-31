@@ -15,11 +15,11 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 
 		/** 새 시간표를 공개했다. */
 		TIMETABLE_PUBLISHED,
-		/** 보강을 배정했다. */
+		/** 대강을 배정했다. */
 		SUBSTITUTION_ASSIGNED,
-		/** 보강 교사를 바꿨다. */
+		/** 대강 교사를 바꿨다. */
 		SUBSTITUTION_CHANGED,
-		/** 보강을 취소했다. */
+		/** 대강을 취소했다. */
 		SUBSTITUTION_CANCELLED,
 		/** 교체를 요청했다. */
 		SWAP_REQUESTED,
@@ -43,10 +43,10 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 	/**
 	 * 종류마다 필요한 것만 있고 나머지는 null이다. 사유는 담지 않는다.
 	 *
-	 * @param lesson 보강하는 수업이나 교체를 요청한 교사의 수업
+	 * @param lesson 대강하는 수업이나 교체를 요청한 교사의 수업
 	 * @param other 교체할 상대 교사의 수업
-	 * @param substitute 보강 교사
-	 * @param former 바뀌기 전의 보강 교사
+	 * @param substitute 대강 교사
+	 * @param former 바뀌기 전의 대강 교사
 	 * @param effectiveFrom 시간표의 적용 시작일
 	 */
 	public record Detail(Lesson lesson, Lesson other, Person substitute, Person former, LocalDate effectiveFrom,

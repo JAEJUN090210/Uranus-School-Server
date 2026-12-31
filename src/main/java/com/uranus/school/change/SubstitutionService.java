@@ -18,7 +18,7 @@ import com.uranus.school.news.NewsWriter;
 
 import org.springframework.stereotype.Service;
 
-/** 보강을 배정하고 바꾼다. 학교 범위에서 호출해야 한다. */
+/** 대강을 배정하고 바꾼다. 학교 범위에서 호출해야 한다. */
 @Service
 class SubstitutionService {
 
@@ -53,7 +53,7 @@ class SubstitutionService {
 		Placed lesson = requireUpcoming(plan, key.blockId(), key.date());
 		Substitution current = require(id);
 		if (current.teacher().id().equals(change.substituteId())) {
-			throw ApiException.invalid("담당 교사에게 돌려주려면 보강을 취소해 주세요.");
+			throw ApiException.invalid("담당 교사에게 돌려주려면 대강을 취소해 주세요.");
 		}
 		if (!current.substitute().id().equals(change.substituteId())) {
 			requireFree(plan, change.substituteId(), lesson);
@@ -78,7 +78,7 @@ class SubstitutionService {
 		tell(Kind.SUBSTITUTION_CANCELLED, cancelled, null);
 	}
 
-	/** 두 교사와 그 수업을 듣는 반에 알린다. 바뀌기 전의 보강 교사에게도 알린다. */
+	/** 두 교사와 그 수업을 듣는 반에 알린다. 바뀌기 전의 대강 교사에게도 알린다. */
 	private void tell(Kind kind, Substitution item, Person former) {
 		List<UUID> teachers = Stream.of(item.teacher(), item.substitute(), former)
 			.filter(Objects::nonNull)

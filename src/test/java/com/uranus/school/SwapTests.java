@@ -214,7 +214,7 @@ class SwapTests {
 		assertThat(teacher(kimToken, id, "acceptance", null).text("status")).as("다른 주와도 교체한다").isEqualTo("APPLIED");
 		assertThat(request(MONDAY, TUESDAY).text("problem")).as("옮긴 수업은 다시 교체하지 않는다").isEqualTo("ALREADY_CHANGED");
 
-		// 옮긴 수업에도 보강을 배정할 수 있다.
+		// 옮긴 수업에도 대강을 배정할 수 있다.
 		Response moved = substitute(leeMonday, MONDAY, lee, park);
 		assertThat(moved.body().path("date").asString()).isEqualTo(nextTuesday.toString());
 		assertThat(day(MONDAY.plusWeeks(1), 1).path("lessons").get(0).path("sections").get(0).path("teachers").toString())
@@ -253,7 +253,7 @@ class SwapTests {
 		assertThat(swap.path("status").asString()).isEqualTo("CANCELLED");
 		JsonNode monday = day(MONDAY, 0).path("lessons").get(0);
 		assertThat(monday.path("movedFrom").isNull()).isTrue();
-		assertThat(monday.path("sections").get(0).path("originalTeachers").isNull()).as("보강도 함께 취소된다").isTrue();
+		assertThat(monday.path("sections").get(0).path("originalTeachers").isNull()).as("대강도 함께 취소된다").isTrue();
 	}
 
 	private JsonNode studentNews(int grade) {

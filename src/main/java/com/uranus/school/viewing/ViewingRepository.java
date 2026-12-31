@@ -118,7 +118,7 @@ class ViewingRepository {
 			case Target.OfTeacher _ -> "exists (select from " + DailyLessons.TEACHERS + " x where :id in (x.teacher_id, x.original_id))";
 			case Target.OfRoom _ -> "s.room_id = :id";
 		};
-		// 교체로 옮겨 갔거나, 보강으로 빠진 교사의 시간표에서는 하지 않는 수업이다.
+		// 교체로 옮겨 갔거나, 대강으로 빠진 교사의 시간표에서는 하지 않는 수업이다.
 		String removed = target instanceof Target.OfTeacher
 				? "not exists (select from " + DailyLessons.TEACHERS + " x where x.teacher_id = :id)" : "false";
 		String gone = """

@@ -41,8 +41,8 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | `/api/v1/admin/terms` | 학교 관리자 | 학기와 학기별 일과(`/schedule`), 학급(`/classes`), 교사 조건(`/teacher-conditions`), 수업(`/lessons`) |
 | `/api/v1/admin/terms/{id}/timetable-check`, `/timetables` | 학교 관리자 | 편성 전 자료 검사, 자동 편성 시작, 시간표 목록 |
 | `/api/v1/admin/timetables/{id}` | 학교 관리자 | 결과 확인, 중지(`/stop`), 복사(`/copy`), 수업 옮기기와 맞바꾸기(`/blocks`), 공개(`/publication`) |
-| `/api/v1/admin/substitutions` | 학교 관리자 | 보강 배정, 변경, 취소 |
-| `/api/v1/teacher/substitutions` | 교사 | 자신이 빠지거나 대신하는 보강과 사유 |
+| `/api/v1/admin/substitutions` | 학교 관리자 | 대강 배정, 변경, 취소 |
+| `/api/v1/teacher/substitutions` | 교사 | 자신이 빠지거나 대신하는 대강과 사유 |
 | `/api/v1/teacher/swaps` | 교사 | 바꿀 수 있는 수업(`/options`), 교체 요청, 수락(`/acceptance`), 거절(`/rejection`), 요청 취소(`/withdrawal`) |
 | `/api/v1/teacher/news` | 교사, 학교 관리자 | 나에게 온 소식 |
 | `/api/v1/teacher/notices` | 교사, 학교 관리자 | 공지 조회, 작성, 수정, 삭제 |
@@ -67,12 +67,12 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 - 응답의 `ETag`를 `If-None-Match`로 다시 보내면 바뀌지 않았을 때 304로 답합니다.
 - 같은 주소에서 틀린 학교 코드를 1분에 10번 넘게 보내면 5분 동안 막습니다. 그 주소에서 이미 맞게 쓰던 코드는 계속 쓸 수 있습니다. 웹 서버나 프록시를 거친 요청은 `X-Forwarded-For`에 적힌 주소로 셉니다. 같은 컴퓨터나 사설망에서 온 것만 믿으므로, 웹 서버와 프록시는 사설망으로 연결해야 합니다.
 
-## 보강과 교체
+## 대강과 교체
 
 - 공개한 시간표는 바꾸지 않고, 날짜와 수업(`blockId`)에 붙는 변경으로 저장합니다. `blockId`는 주간 시간표에 있는 수업의 `id`이고, 날짜는 주간 시간표대로라면 그 수업을 하는 날입니다. 교체로 옮긴 수업도 원래 날짜(`movedFrom.date`)로 찾습니다.
 - 날짜별 변경을 반영한 수업은 `DailyLessons`의 SQL에서만 정하고, 시간표 조회와 충돌 검사(`DayPlan`)가 함께 씁니다.
 - 이미 시작한 수업은 바꿀 수 없습니다.
-- 다른 시간표를 공개하거나 공개를 취소해서 없어질 보강과 교체가 있으면 `CHANGES_WILL_BE_CANCELLED`와 함께 목록(`issues`의 `substitution` 또는 `swap`)을 반환하고 아무것도 바꾸지 않습니다. `cancelChanges`를 `true`로 다시 보내면 취소하고 진행합니다.
+- 다른 시간표를 공개하거나 공개를 취소해서 없어질 대강과 교체가 있으면 `CHANGES_WILL_BE_CANCELLED`와 함께 목록(`issues`의 `substitution` 또는 `swap`)을 반환하고 아무것도 바꾸지 않습니다. `cancelChanges`를 `true`로 다시 보내면 취소하고 진행합니다.
 - 사유는 관리자와 관련 교사에게만 보냅니다. 주간 시간표에는 담지 않습니다.
 
 주간 시간표에는 다음과 같이 나타납니다.
@@ -80,11 +80,11 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | 값 | 뜻 |
 |---|---|
 | `sections[].teachers` | 그 날 실제로 수업하는 교사 |
-| `sections[].originalTeachers` | 보강이면 원래 담당 교사, 아니면 `null` |
+| `sections[].originalTeachers` | 대강이면 원래 담당 교사, 아니면 `null` |
 | `lessons[].movedFrom` | 교체로 옮겨 온 수업의 원래 날짜와 교시 |
-| `removed` | 원래 이 날이지만 하지 않는 수업. 교체면 `movedTo`에 옮겨 간 날짜와 교시가 있고, 보강으로 빠진 교사의 시간표에도 있습니다. |
+| `removed` | 원래 이 날이지만 하지 않는 수업. 교체면 `movedTo`에 옮겨 간 날짜와 교시가 있고, 대강으로 빠진 교사의 시간표에도 있습니다. |
 
-보강은 같은 시간에 수업이나 다른 보강이 있거나 수업할 수 없는 시간인 교사에게 배정할 수 없습니다.
+대강은 같은 시간에 수업이나 다른 대강이 있거나 수업할 수 없는 시간인 교사에게 배정할 수 없습니다.
 
 교체는 같은 학급에서 길이가 같은 두 교사의 수업을 오늘부터 4주 안에서 맞바꿉니다. 이동수업과 교사가 여러 명인 수업은 교체할 수 없습니다.
 
