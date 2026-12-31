@@ -2,6 +2,7 @@ package com.uranus.school.change;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
@@ -41,6 +42,10 @@ class LessonTimes {
 		}
 		ChangeClock.requireUpcoming(date.atTime(startsAt.get(firstPeriod - 1)));
 		return term;
+	}
+
+	LocalDateTime startOf(LocalDate date, int period) {
+		return date.atTime(startsAt(date).get(period - 1));
 	}
 
 	/** 이미 정해 둔 일을 되돌릴 때 그 교시가 시작하지 않았는지만 확인한다. 그사이 교시가 줄었으면 날짜만 본다. */

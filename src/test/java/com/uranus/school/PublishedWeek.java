@@ -156,6 +156,16 @@ abstract class PublishedWeek {
 			.asString();
 	}
 
+	String subjectId(String name) {
+		return admin(HttpMethod.GET, "/subjects", null).body()
+			.valueStream()
+			.filter(item -> item.path("name").asString().equals(name))
+			.findFirst()
+			.orElseThrow()
+			.path("id")
+			.asString();
+	}
+
 	String login(String teacher, String loginId) {
 		Response issued = api.post("/admin/accounts", school.adminToken(), Map.of("teacherId", teacher, "loginId", loginId));
 		return api.activate(school.code(), loginId, issued.text("temporaryPassword")).text("accessToken");

@@ -44,9 +44,11 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | `/api/v1/admin/timetables/{id}` | 학교 관리자 | 결과 확인, 중지(`/stop`), 복사(`/copy`), 수업 옮기기와 맞바꾸기(`/blocks`), 공개(`/publication`) |
 | `/api/v1/admin/substitutions` | 학교 관리자 | 대강 배정, 변경, 취소 |
 | `/api/v1/admin/makeups` | 학교 관리자 | 보강 추가, 취소 |
+| `/api/v1/admin/requests` | 학교 관리자 | 교사가 낸 대강과 보강 신청의 승인, 반려 |
 | `/api/v1/admin/closures` | 학교 관리자 | 휴일이나 다른 활동을 하는 시간의 수업 삭제, 되돌리기 |
 | `/api/v1/teacher/substitutions` | 교사 | 자신이 빠지거나 대신하는 대강과 사유 |
 | `/api/v1/teacher/makeups` | 교사 | 자신의 보강과 사유 |
+| `/api/v1/teacher/requests` | 교사 | 대강과 보강 신청, 대신할 교사의 수락과 거절, 신청 취소 |
 | `/api/v1/teacher/swaps` | 교사 | 바꿀 수 있는 수업(`/options`), 교체 요청, 수락(`/acceptance`), 거절(`/rejection`), 요청 취소(`/withdrawal`) |
 | `/api/v1/teacher/news` | 교사, 학교 관리자 | 나에게 온 소식 |
 | `/api/v1/teacher/notices` | 교사, 학교 관리자 | 공지 조회, 작성, 수정, 삭제 |
@@ -108,6 +110,14 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 - 반, 교사, 교실이 모두 비어 있어야 합니다. 아니면 `CLASS_BUSY`, `TEACHER_BUSY`, `ROOM_BUSY`로, 교사가 수업할 수 없는 시간이면 `TEACHER_UNAVAILABLE`로 거절합니다. 수업이 있는 시간에 넣으려면 그 수업을 먼저 삭제해야 합니다.
 - 보강이 시작하기 전까지 취소할 수 있습니다. 보강은 교체하거나 대강을 배정할 수 없습니다.
 - 다른 시간표를 공개하면 새 시간표의 수업과 겹치는 보강만 취소합니다.
+
+교사는 대강과 보강을 신청할 수 있습니다. 관리자가 직접 넣는 것과 같은 조건으로 검사합니다.
+
+- 대강(`/requests/substitution`)은 빠지는 교사가 대신할 교사를 정해 신청합니다. 대신할 교사가 수락하면 관리자가 승인합니다. 로그인 계정이 없는 교사에게는 신청할 수 없습니다(`NO_ACCOUNT`).
+- 보강(`/requests/makeup`)은 자신이 할 것만 신청하고, 관리자가 바로 승인합니다.
+- 상태는 교체와 같습니다. 대강은 `PEER_PENDING`, 보강은 `ADMIN_PENDING`에서 시작합니다. 교체와 달리 학교 설정에 관계없이 관리자가 승인합니다.
+- 승인할 때 다시 검사합니다. 그사이 시간표가 바뀌어 할 수 없으면 오류 대신 `CANCELLED`인 신청을 반환하고 `note`에 이유를 적습니다.
+- 승인해서 만든 대강이나 보강이 나중에 취소되면 신청도 `CANCELLED`로 보입니다.
 
 수업 삭제는 휴일이거나 다른 활동을 하는 시간의 수업을 없앱니다.
 

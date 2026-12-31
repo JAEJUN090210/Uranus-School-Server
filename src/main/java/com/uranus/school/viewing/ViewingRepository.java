@@ -57,6 +57,13 @@ class ViewingRepository {
 	record Room(UUID id, String name) {
 	}
 
+	record Subject(UUID id, String name) {
+	}
+
+	List<Subject> subjects() {
+		return jdbc.sql("select id, name from subject order by name").query(Subject.class).list();
+	}
+
 	List<Teacher> teachers() {
 		return jdbc.sql("select id, " + DISPLAY_NAME + " as name from teacher t where active order by name, id")
 			.query(Teacher.class)
