@@ -35,6 +35,10 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 		SWAP_FAILED,
 		/** 관리자가 반영한 교체를 되돌렸다. */
 		SWAP_UNDONE,
+		/** 정한 시간의 수업을 없앴다. */
+		LESSONS_CLOSED,
+		/** 없앤 수업을 되돌렸다. */
+		LESSONS_REOPENED,
 		/** 새 공지를 썼다. */
 		NOTICE_POSTED
 
@@ -48,30 +52,36 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 	 * @param substitute 대강 교사
 	 * @param former 바뀌기 전의 대강 교사
 	 * @param effectiveFrom 시간표의 적용 시작일
+	 * @param closure 없애거나 되돌린 수업의 시간
 	 */
 	public record Detail(Lesson lesson, Lesson other, Person substitute, Person former, LocalDate effectiveFrom,
-			UUID noticeId, String title) {
+			UUID noticeId, String title, Closure closure) {
 
 		public static Detail timetable(LocalDate effectiveFrom) {
-			return new Detail(null, null, null, null, effectiveFrom, null, null);
+			return new Detail(null, null, null, null, effectiveFrom, null, null, null);
 		}
 
 		public static Detail notice(UUID id, String title) {
-			return new Detail(null, null, null, null, null, id, title);
+			return new Detail(null, null, null, null, null, id, title, null);
 		}
 
 		public static Detail substitution(Lesson lesson, Person substitute, Person former) {
-			return new Detail(lesson, null, substitute, former, null, null, null);
+			return new Detail(lesson, null, substitute, former, null, null, null, null);
 		}
 
 		public static Detail swap(Lesson lesson, Lesson other) {
-			return new Detail(lesson, other, null, null, null, null, null);
+			return new Detail(lesson, other, null, null, null, null, null, null);
+		}
+
+		public static Detail closure(LocalDate date, Integer firstPeriod, Integer lastPeriod, List<String> classes) {
+			return new Detail(null, null, null, null, null, null, null,
+					new Closure(date, firstPeriod, lastPeriod, classes));
 		}
 
 		/** 학생에게는 교사 이름을 보내지 않는다. */
 		Detail withoutPeople() {
 			return new Detail(lesson == null ? null : lesson.withoutTeacher(), other == null ? null : other.withoutTeacher(),
-					null, null, effectiveFrom, noticeId, title);
+					null, null, effectiveFrom, noticeId, title, closure);
 		}
 
 	}
@@ -83,6 +93,14 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 			return new Lesson(date, period, length, classes, name, null);
 		}
 
+	}
+
+	/**
+	 * 수업하지 않는 시간. 하루 전체면 교시가 null이다.
+	 *
+	 * @param classes "1-2"나 학년 전체인 "1". 학교 전체면 비어 있다.
+	 */
+	public record Closure(LocalDate date, Integer firstPeriod, Integer lastPeriod, List<String> classes) {
 	}
 
 	/**

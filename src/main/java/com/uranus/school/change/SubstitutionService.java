@@ -22,6 +22,9 @@ import org.springframework.stereotype.Service;
 @Service
 class SubstitutionService {
 
+	/** 기간을 정하지 않으면 오늘부터 이만큼 본다. */
+	private static final int WEEKS = 4;
+
 	private final SubstitutionRepository substitutions;
 
 	private final DayPlanRepository plans;
@@ -130,27 +133,13 @@ class SubstitutionService {
 	}
 
 	List<Substitution> list(LocalDate from, LocalDate to) {
-		Range range = Range.of(from, to);
+		DateRange range = DateRange.of(from, to, WEEKS);
 		return substitutions.list(range.from(), range.to());
 	}
 
 	List<Substitution> listOf(UUID accountId, LocalDate from, LocalDate to) {
-		Range range = Range.of(from, to);
+		DateRange range = DateRange.of(from, to, WEEKS);
 		return substitutions.listOf(accountId, range.from(), range.to());
-	}
-
-	/** 정하지 않으면 오늘부터 4주를 본다. */
-	private record Range(LocalDate from, LocalDate to) {
-
-		static Range of(LocalDate from, LocalDate to) {
-			LocalDate start = from != null ? from : ChangeClock.today();
-			LocalDate end = to != null ? to : start.plusWeeks(4);
-			if (end.isBefore(start) || end.isAfter(start.plusYears(1))) {
-				throw ApiException.invalid("기간을 확인해 주세요. 한 번에 1년까지 볼 수 있습니다.");
-			}
-			return new Range(start, end);
-		}
-
 	}
 
 }

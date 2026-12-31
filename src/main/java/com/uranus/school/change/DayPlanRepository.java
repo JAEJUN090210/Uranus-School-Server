@@ -46,6 +46,7 @@ class DayPlanRepository {
 	DayPlan plan(LocalDate from, LocalDate to) {
 		List<Placed> lessons = jdbc.sql("with daily as (" + DailyLessons.SQL + ")" + """
 				select daily.*, p.starts_at,
+				       daily.length < (select b.length from timetable_block b where b.id = daily.block_id) as cut,
 				       array(select c.grade || '-' || c.number
 				             from timetable_lesson_class lc join school_class c on c.id = lc.class_id
 				             where lc.lesson_id = daily.lesson_id order by c.grade, c.number) as classes,
@@ -62,7 +63,7 @@ class DayPlanRepository {
 			.param("from", from)
 			.param("to", to)
 			.query((rs, _) -> new Placed(rs.getObject("block_id", UUID.class),
-					rs.getObject("original_date", LocalDate.class), rs.getBoolean("moved"),
+					rs.getObject("original_date", LocalDate.class), rs.getBoolean("moved"), rs.getBoolean("cut"),
 					rs.getObject("date", LocalDate.class).atTime(rs.getObject("starts_at", LocalTime.class)),
 					rs.getInt("period"), rs.getInt("length"), rs.getObject("term_id", UUID.class),
 					List.of((String[]) rs.getArray("classes").getArray()), rs.getInt("sections"), ids(rs.getArray("rooms")),

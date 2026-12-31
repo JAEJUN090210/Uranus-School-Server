@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.uranus.school.notice.Notice.Target;
+import com.uranus.school.common.ClassTarget;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -54,7 +54,7 @@ class NoticeRepository {
 
 	/** 교사 자료와 연결된 작성자는 교사 이름을 쓴다. withLabel이면 동명이인을 구분하는 말을 붙인다. */
 	private List<Notice> query(String condition, Map<String, ?> params, UUID reader, boolean withLabel) {
-		Map<UUID, List<Target>> targets = new HashMap<>();
+		Map<UUID, List<ClassTarget>> targets = new HashMap<>();
 		jdbc.sql("""
 				select x.notice_id, x.grade, x.number from notice_target x join notice n on n.id = x.notice_id
 				where %s order by x.grade, x.number nulls first
@@ -62,7 +62,7 @@ class NoticeRepository {
 			.params(params)
 			.query(rs -> {
 				targets.computeIfAbsent(rs.getObject("notice_id", UUID.class), key -> new ArrayList<>())
-					.add(new Target(rs.getInt("grade"), rs.getObject("number", Integer.class)));
+					.add(new ClassTarget(rs.getInt("grade"), rs.getObject("number", Integer.class)));
 			});
 		String name = withLabel ? "t.name || coalesce('(' || t.label || ')', '')" : "t.name";
 		return jdbc.sql("""
@@ -79,7 +79,7 @@ class NoticeRepository {
 		}).list();
 	}
 
-	UUID insert(UUID termId, UUID authorId, String title, String body, boolean wholeSchool, List<Target> targets) {
+	UUID insert(UUID termId, UUID authorId, String title, String body, boolean wholeSchool, List<ClassTarget> targets) {
 		UUID id = jdbc.sql("""
 				insert into notice (term_id, author_id, title, body, whole_school)
 				values (:termId, :authorId, :title, :body, :wholeSchool) returning id
@@ -95,7 +95,7 @@ class NoticeRepository {
 		return id;
 	}
 
-	void update(UUID id, String title, String body, boolean wholeSchool, List<Target> targets) {
+	void update(UUID id, String title, String body, boolean wholeSchool, List<ClassTarget> targets) {
 		jdbc.sql("""
 				update notice set title = :title, body = :body, whole_school = :wholeSchool, edited_at = now()
 				where id = :id
@@ -109,7 +109,7 @@ class NoticeRepository {
 		insertTargets(id, targets);
 	}
 
-	private void insertTargets(UUID id, List<Target> targets) {
+	private void insertTargets(UUID id, List<ClassTarget> targets) {
 		targets.forEach(target -> jdbc.sql("""
 				insert into notice_target (notice_id, grade, number) values (:id, :grade, cast(:number as integer))
 				""")

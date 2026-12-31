@@ -1,5 +1,6 @@
 package com.uranus.school.common;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -37,6 +38,14 @@ public class ApiException extends RuntimeException {
 	public static ApiException teacherBusy(String classes) {
 		return new ApiException(ErrorCode.TEACHER_BUSY, "같은 시간에 " + classes + " 수업이 있는 교사입니다.",
 				Map.of("classes", classes));
+	}
+
+	/** 되돌아올 수업과 겹치는 수업을 함께 알려준다. */
+	public static ApiException returnClash(String classes, LocalDate date, int period, String other) {
+		return new ApiException(ErrorCode.RETURN_CLASH,
+				"%s의 %d월 %d일 %d교시 수업을 되돌리면 %s 수업과 교사나 교실이 겹칩니다. 그 수업의 변경을 먼저 취소해 주세요.".formatted(classes,
+						date.getMonthValue(), date.getDayOfMonth(), period, other),
+				Map.of());
 	}
 
 	/** 교체할 수 없는 이유를 problem으로 구분할 수 있게 한다. */

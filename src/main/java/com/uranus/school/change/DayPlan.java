@@ -21,11 +21,12 @@ record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 	 *
 	 * @param originalDate 주간 시간표대로라면 하는 날. blockId와 함께 수업을 구분한다.
 	 * @param moved 교체로 옮긴 수업인지
+	 * @param cut 일부 교시를 삭제해 원래보다 짧은지
 	 * @param teachers 대강을 반영한 교사
 	 * @param originalTeachers 원래 담당 교사
 	 */
-	record Placed(UUID blockId, LocalDate originalDate, boolean moved, LocalDateTime startsAt, int period, int length,
-			UUID termId, List<String> classes, int sections, Set<UUID> rooms, Set<UUID> teachers,
+	record Placed(UUID blockId, LocalDate originalDate, boolean moved, boolean cut, LocalDateTime startsAt, int period,
+			int length, UUID termId, List<String> classes, int sections, Set<UUID> rooms, Set<UUID> teachers,
 			Set<UUID> originalTeachers) {
 
 		LocalDate date() {
@@ -50,6 +51,7 @@ record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 	enum Problem {
 
 		ALREADY_CHANGED("이미 대강이나 교체로 바뀐 수업입니다."),
+		PARTLY_CLOSED("일부 교시를 삭제한 수업입니다."),
 		REQUEST_IN_PROGRESS("이미 교체를 요청 중인 수업입니다."),
 		PEER_WITHOUT_ACCOUNT("상대 교사에게 로그인 계정이 없어 요청할 수 없습니다."),
 		REQUESTER_BUSY("옮겨 갈 시간에 요청한 교사의 다른 수업이 있습니다."),
@@ -110,6 +112,9 @@ record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 		if (mine.changed() || peers.changed()) {
 			return Optional.of(Problem.ALREADY_CHANGED);
 		}
+		if (mine.cut() || peers.cut()) {
+			return Optional.of(Problem.PARTLY_CLOSED);
+		}
 		return collision(mine, peers).or(() -> {
 			if (mine.teachers().stream().anyMatch(teacher -> isUnavailable(teacher, peers))) {
 				return Optional.of(Problem.REQUESTER_UNAVAILABLE);
@@ -119,6 +124,14 @@ record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 			}
 			return Optional.empty();
 		});
+	}
+
+	/** 같은 시간에 교사나 교실이 겹치는 다른 수업. */
+	Optional<Placed> clash(Placed lesson) {
+		return others(lesson, Set.of(lesson))
+			.filter(item -> !Collections.disjoint(lesson.teachers(), item.teachers())
+					|| !Collections.disjoint(lesson.rooms(), item.rooms()))
+			.findFirst();
 	}
 
 	/** moving이 to의 자리로 갈 때 필요한 교사나 교실을 다른 수업이 쓰고 있는지. */

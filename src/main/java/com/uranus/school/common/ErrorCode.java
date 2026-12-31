@@ -26,6 +26,7 @@ public enum ErrorCode {
 	TIMETABLE_PUBLISHED(HttpStatus.CONFLICT, "공개한 시간표는 바꿀 수 없습니다. 복사한 초안을 수정해 주세요."),
 	NOT_PUBLISHABLE(HttpStatus.CONFLICT, "반드시 지킬 조건을 어긴 시간표는 공개할 수 없습니다."),
 	CHANGES_WILL_BE_CANCELLED(HttpStatus.CONFLICT, "시간표를 바꾸면 취소되는 대강이나 교체가 있습니다."),
+	RETURN_CLASH(HttpStatus.CONFLICT, "되돌아올 수업이 같은 시간의 다른 수업과 겹칩니다."),
 	LESSON_STARTED(HttpStatus.CONFLICT, "이미 시작한 수업은 바꿀 수 없습니다."),
 	TEACHER_BUSY(HttpStatus.CONFLICT, "같은 시간에 다른 수업이 있는 교사입니다."),
 	TEACHER_UNAVAILABLE(HttpStatus.CONFLICT, "그 시간에 수업할 수 없는 교사입니다."),

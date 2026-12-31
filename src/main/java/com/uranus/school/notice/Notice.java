@@ -4,9 +4,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import com.uranus.school.common.ClassTarget;
+
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -20,11 +20,7 @@ import jakarta.validation.constraints.Size;
  * @param editedAt 고친 적이 없으면 null이다.
  */
 public record Notice(UUID id, String title, String body, String author, boolean mine, boolean wholeSchool,
-		List<Target> targets, boolean pinned, OffsetDateTime createdAt, OffsetDateTime editedAt) {
-
-	/** number가 null이면 그 학년 전체이다. */
-	public record Target(@NotNull @Min(1) @Max(6) Integer grade, @Min(1) Integer number) {
-	}
+		List<ClassTarget> targets, boolean pinned, OffsetDateTime createdAt, OffsetDateTime editedAt) {
 
 	Notice withAuthor(String name) {
 		return new Notice(id, title, body, name, mine, wholeSchool, targets, pinned, createdAt, editedAt);
@@ -32,7 +28,7 @@ public record Notice(UUID id, String title, String body, String author, boolean 
 
 	record Input(@NotBlank(message = "제목을 입력해 주세요.") @Size(max = 100, message = "제목은 100자까지 쓸 수 있습니다.") String title,
 			@NotBlank(message = "내용을 입력해 주세요.") @Size(max = 2000, message = "내용은 2,000자까지 쓸 수 있습니다.") String body,
-			@NotNull Boolean wholeSchool, @NotNull @Size(max = 200) List<@NotNull @Valid Target> targets) {
+			@NotNull Boolean wholeSchool, @NotNull @Size(max = 200) List<@NotNull @Valid ClassTarget> targets) {
 	}
 
 	record Pin(@NotNull Boolean pinned) {
