@@ -38,6 +38,14 @@ class SubstitutionService {
 	}
 
 	Substitution assign(Substitution.Input input) {
+		check(input);
+		Substitution assigned = require(substitutions.insert(input, blankToNull(input.reason())));
+		tell(Kind.SUBSTITUTION_ASSIGNED, assigned, null);
+		return assigned;
+	}
+
+	/** 배정할 수 있는지 확인하고 그 수업을 알려준다. 같은 학기의 다른 변경은 이 일이 끝날 때까지 기다린다. */
+	Placed check(Substitution.Input input) {
 		plans.lockTerm(input.date());
 		DayPlan plan = plans.dayOf(input.blockId(), input.date());
 		Placed lesson = requireUpcoming(plan, input.blockId(), input.date());
@@ -45,9 +53,10 @@ class SubstitutionService {
 			throw ApiException.invalid("이 수업의 담당 교사가 아닙니다.");
 		}
 		requireFree(plan, input.substituteId(), lesson);
-		Substitution assigned = require(substitutions.insert(input, blankToNull(input.reason())));
-		tell(Kind.SUBSTITUTION_ASSIGNED, assigned, null);
-		return assigned;
+		if (!lesson.teachers().contains(input.teacherId())) {
+			throw new ApiException(ErrorCode.ALREADY_SUBSTITUTED);
+		}
+		return lesson;
 	}
 
 	Substitution change(UUID id, Substitution.Change change) {

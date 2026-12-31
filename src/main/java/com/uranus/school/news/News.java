@@ -21,6 +21,16 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 		SUBSTITUTION_CHANGED,
 		/** 대강을 취소했다. */
 		SUBSTITUTION_CANCELLED,
+		/** 대강을 신청했다. */
+		SUBSTITUTION_REQUESTED,
+		/** 대신할 교사가 수락해 관리자의 승인을 기다린다. */
+		SUBSTITUTION_ACCEPTED,
+		/** 대신할 교사가 거절했다. */
+		SUBSTITUTION_REJECTED,
+		/** 관리자가 대강 신청을 반려했다. */
+		SUBSTITUTION_RETURNED,
+		/** 그사이 시간표가 바뀌어 신청한 대강을 반영하지 못했다. */
+		SUBSTITUTION_FAILED,
 		/** 교체를 요청했다. */
 		SWAP_REQUESTED,
 		/** 상대 교사가 수락해 관리자의 승인을 기다린다. */
@@ -35,6 +45,12 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 		SWAP_FAILED,
 		/** 관리자가 반영한 교체를 되돌렸다. */
 		SWAP_UNDONE,
+		/** 보강을 신청해 관리자의 승인을 기다린다. */
+		MAKEUP_REQUESTED,
+		/** 관리자가 보강 신청을 반려했다. */
+		MAKEUP_RETURNED,
+		/** 그사이 시간표가 바뀌어 신청한 보강을 반영하지 못했다. */
+		MAKEUP_FAILED,
 		/** 보강을 넣었다. */
 		MAKEUP_ADDED,
 		/** 보강을 취소했다. */

@@ -10,6 +10,7 @@ import com.uranus.school.common.ApiException;
 import com.uranus.school.common.ErrorCode;
 import com.uranus.school.masterdata.SchoolScope;
 import com.uranus.school.viewing.ViewingRepository.Room;
+import com.uranus.school.viewing.ViewingRepository.Subject;
 import com.uranus.school.viewing.ViewingRepository.Teacher;
 import com.uranus.school.viewing.WeekService.ClassName;
 
@@ -42,17 +43,18 @@ class TeacherViewController {
 	}
 
 	/**
-	 * 시간표를 볼 수 있는 대상.
+	 * 시간표를 볼 수 있는 대상과 보강을 신청할 때 고를 과목.
 	 *
 	 * @param teacherId 로그인한 사람의 교사 자료. 수업을 맡지 않은 학교 관리자면 null이다.
 	 */
-	record Directory(UUID teacherId, List<ClassName> classes, List<Teacher> teachers, List<Room> rooms) {
+	record Directory(UUID teacherId, List<ClassName> classes, List<Teacher> teachers, List<Room> rooms,
+			List<Subject> subjects) {
 	}
 
 	@GetMapping("/directory")
 	ResponseEntity<Directory> directory(@AuthenticationPrincipal Jwt jwt) {
 		return etags.respond(scope.call(() -> new Directory(viewing.teacherOf(CurrentAccount.from(jwt).id()).orElse(null),
-				weeks.classes(), viewing.teachers(), viewing.rooms())));
+				weeks.classes(), viewing.teachers(), viewing.rooms(), viewing.subjects())));
 	}
 
 	/** 대상을 정하지 않으면 본인의 시간표를 보여준다. */

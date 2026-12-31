@@ -139,14 +139,4 @@ class MakeupTests extends PublishedWeek {
 		return admin(HttpMethod.POST, "/makeups", body);
 	}
 
-	private String subjectId(String name) {
-		return admin(HttpMethod.GET, "/subjects", null).body()
-			.valueStream()
-			.filter(item -> item.path("name").asString().equals(name))
-			.findFirst()
-			.orElseThrow()
-			.path("id")
-			.asString();
-	}
-
 }

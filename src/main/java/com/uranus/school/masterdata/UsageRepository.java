@@ -37,6 +37,8 @@ class UsageRepository {
 						    where tl.timetable_id = tt.id and s.subject_id = :id)
 						union all
 						select to_char(m.date, 'YYYY-MM-DD') || ' 보강' from makeup m where m.subject_id = :id
+						union all
+						select to_char(r.date, 'YYYY-MM-DD') || ' 보강 신청' from change_request r where r.subject_id = :id
 						""");
 	}
 
@@ -52,6 +54,8 @@ class UsageRepository {
 						    where tl.timetable_id = tt.id and s.room_id = :id)
 						union all
 						select to_char(m.date, 'YYYY-MM-DD') || ' 보강' from makeup m where m.room_id = :id
+						union all
+						select to_char(r.date, 'YYYY-MM-DD') || ' 보강 신청' from change_request r where r.room_id = :id
 						""");
 	}
 
@@ -81,6 +85,8 @@ class UsageRepository {
 						    where tl.timetable_id = tt.id and lc.class_id = :id)
 						union all
 						select to_char(m.date, 'YYYY-MM-DD') || ' 보강' from makeup m where m.class_id = :id
+						union all
+						select to_char(r.date, 'YYYY-MM-DD') || ' 보강 신청' from change_request r where r.class_id = :id
 						""");
 	}
 

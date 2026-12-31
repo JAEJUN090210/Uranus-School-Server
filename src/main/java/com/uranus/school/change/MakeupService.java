@@ -2,6 +2,7 @@ package com.uranus.school.change;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.uranus.school.change.DayPlan.Placed;
@@ -51,8 +52,18 @@ class MakeupService {
 		return makeups.listOf(accountId, range.from(), range.to());
 	}
 
-	/** 반, 교사, 교실이 모두 비어 있어야 한다. */
 	Makeup add(Makeup.Input input) {
+		UUID classId = check(input).classId();
+		String reason = input.reason() == null || input.reason().isBlank() ? null : input.reason().strip();
+		return tell(Kind.MAKEUP_ADDED, require(makeups.insert(classId, input, reason)));
+	}
+
+	/** 넣을 수 있는 보강. */
+	record Checked(UUID classId, Placed lesson) {
+	}
+
+	/** 반, 교사, 교실이 모두 비어 있는지 확인한다. 같은 학기의 다른 변경은 이 일이 끝날 때까지 기다린다. */
+	Checked check(Makeup.Input input) {
 		LocalDate date = input.date();
 		plans.lockTerm(date);
 		UUID term = times.requireUpcoming(date, input.period(), input.lastPeriod());
@@ -64,11 +75,12 @@ class MakeupService {
 		if (!teachers.isActive(input.teacherId())) {
 			throw new ApiException(ErrorCode.NOT_FOUND);
 		}
-		String reason = input.reason() == null || input.reason().isBlank() ? null : input.reason().strip();
-		UUID id = makeups.insert(classId, input, reason);
-		DayPlan plan = plans.plan(date, date);
-		requireFree(plan, plan.makeup(id).orElseThrow(), input);
-		return tell(Kind.MAKEUP_ADDED, require(id));
+		Set<UUID> teacher = Set.of(input.teacherId());
+		Placed lesson = new Placed(null, date, false, true, false, times.startOf(date, input.period()), input.period(),
+				input.lastPeriod() - input.period() + 1, term, List.of(input.grade() + "-" + input.number()), 1,
+				input.roomId() == null ? Set.of() : Set.of(input.roomId()), teacher, teacher);
+		requireFree(plans.plan(date, date), lesson, input);
+		return new Checked(classId, lesson);
 	}
 
 	void cancel(UUID id) {
