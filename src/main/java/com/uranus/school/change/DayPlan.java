@@ -21,12 +21,14 @@ record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 	 *
 	 * @param originalDate 주간 시간표대로라면 하는 날. blockId와 함께 수업을 구분한다.
 	 * @param moved 교체로 옮긴 수업인지
+	 * @param makeup 보강인지. blockId는 보강의 id이다.
 	 * @param cut 일부 교시를 삭제해 원래보다 짧은지
 	 * @param teachers 대강을 반영한 교사
+	 * @param classes 그 시간에 수업을 듣는 학급. 삭제해서 듣지 않는 학급은 빠진다.
 	 * @param originalTeachers 원래 담당 교사
 	 */
-	record Placed(UUID blockId, LocalDate originalDate, boolean moved, boolean cut, LocalDateTime startsAt, int period,
-			int length, UUID termId, List<String> classes, int sections, Set<UUID> rooms, Set<UUID> teachers,
+	record Placed(UUID blockId, LocalDate originalDate, boolean moved, boolean makeup, boolean cut,
+			LocalDateTime startsAt, int period, int length, UUID termId, List<String> classes, int sections, Set<UUID> rooms, Set<UUID> teachers,
 			Set<UUID> originalTeachers) {
 
 		LocalDate date() {
@@ -75,10 +77,15 @@ record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 					.collect(Collectors.toSet()));
 	}
 
+	/** 주간 시간표에 있는 수업을 찾는다. 보강은 찾지 않는다. */
 	Optional<Placed> find(UUID blockId, LocalDate originalDate) {
 		return lessons.stream()
-			.filter(item -> item.blockId().equals(blockId) && item.originalDate().equals(originalDate))
+			.filter(item -> !item.makeup() && item.blockId().equals(blockId) && item.originalDate().equals(originalDate))
 			.findFirst();
+	}
+
+	Optional<Placed> makeup(UUID id) {
+		return lessons.stream().filter(item -> item.makeup() && item.blockId().equals(id)).findFirst();
 	}
 
 	/** 그 자리와 같은 시간에 교사가 하는 수업. */
@@ -126,10 +133,11 @@ record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 		});
 	}
 
-	/** 같은 시간에 교사나 교실이 겹치는 다른 수업. */
+	/** 같은 시간에 학급, 교사, 교실이 겹치는 다른 수업. */
 	Optional<Placed> clash(Placed lesson) {
-		return others(lesson, Set.of(lesson))
-			.filter(item -> !Collections.disjoint(lesson.teachers(), item.teachers())
+		return others(lesson)
+			.filter(item -> !Collections.disjoint(lesson.classes(), item.classes())
+					|| !Collections.disjoint(lesson.teachers(), item.teachers())
 					|| !Collections.disjoint(lesson.rooms(), item.rooms()))
 			.findFirst();
 	}
@@ -138,6 +146,11 @@ record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 	private boolean isTaken(Set<UUID> needed, Function<Placed, Set<UUID>> used, Placed moving,
 			Placed to) {
 		return others(to, Set.of(moving, to)).anyMatch(item -> !Collections.disjoint(needed, used.apply(item)));
+	}
+
+	/** 같은 시간의 다른 수업. */
+	Stream<Placed> others(Placed lesson) {
+		return others(lesson, Set.of(lesson));
 	}
 
 	private Stream<Placed> others(Placed at, Collection<Placed> except) {

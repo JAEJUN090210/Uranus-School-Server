@@ -35,6 +35,8 @@ class UsageRepository {
 						select '시간표 ' || tt.name from timetable tt where exists (
 						    select from timetable_section s join timetable_lesson tl on tl.id = s.lesson_id
 						    where tl.timetable_id = tt.id and s.subject_id = :id)
+						union all
+						select to_char(m.date, 'YYYY-MM-DD') || ' 보강' from makeup m where m.subject_id = :id
 						""");
 	}
 
@@ -48,6 +50,8 @@ class UsageRepository {
 						select '시간표 ' || tt.name from timetable tt where exists (
 						    select from timetable_section s join timetable_lesson tl on tl.id = s.lesson_id
 						    where tl.timetable_id = tt.id and s.room_id = :id)
+						union all
+						select to_char(m.date, 'YYYY-MM-DD') || ' 보강' from makeup m where m.room_id = :id
 						""");
 	}
 
@@ -63,6 +67,8 @@ class UsageRepository {
 				    join timetable_lesson tl on tl.id = s.lesson_id where tl.timetable_id = tt.id and st.teacher_id = :id)
 				union all
 				select to_char(sub.date, 'YYYY-MM-DD') || ' 대강' from substitution sub where sub.substitute_id = :id
+				union all
+				select to_char(m.date, 'YYYY-MM-DD') || ' 보강' from makeup m where m.teacher_id = :id
 				""");
 	}
 
@@ -73,6 +79,8 @@ class UsageRepository {
 						select '시간표 ' || tt.name from timetable tt where exists (
 						    select from timetable_lesson_class lc join timetable_lesson tl on tl.id = lc.lesson_id
 						    where tl.timetable_id = tt.id and lc.class_id = :id)
+						union all
+						select to_char(m.date, 'YYYY-MM-DD') || ' 보강' from makeup m where m.class_id = :id
 						""");
 	}
 

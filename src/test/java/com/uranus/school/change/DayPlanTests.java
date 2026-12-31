@@ -56,16 +56,17 @@ class DayPlanTests {
 
 	@Test
 	void lessonsCutByAClosureKeepTheirPlace() {
-		Placed cut = new Placed(mine.blockId(), MONDAY, false, true, mine.startsAt(), 1, 2, TERM, mine.classes(), 1, Set.of(),
+		Placed cut = new Placed(mine.blockId(), MONDAY, false, false, true, mine.startsAt(), 1, 2, TERM, mine.classes(), 1, Set.of(),
 				mine.teachers(), mine.teachers());
 		assertThat(new DayPlan(List.of(cut, peers), Set.of()).swapProblem(cut, peers)).contains(Problem.PARTLY_CLOSED);
 	}
 
 	@Test
-	void findsLessonsThatShareATeacherOrARoom() {
-		assertThat(plan(lesson(MONDAY, 2, 1, kim, lab)).clash(mine)).as("같은 시간의 다른 교사").isEmpty();
-		assertThat(plan(lesson(MONDAY, 2, 1, lee, null)).clash(mine)).isPresent();
-		assertThat(plan(lesson(MONDAY.plusDays(1), 4, 1, lee, lab)).clash(peers)).isPresent();
+	void findsLessonsThatShareAClassATeacherOrARoom() {
+		assertThat(plan(lesson("2-1", MONDAY, 2, 1, kim, lab)).clash(mine)).as("같은 시간의 다른 반").isEmpty();
+		assertThat(plan(lesson("2-1", MONDAY, 2, 1, lee, null)).clash(mine)).as("교사").isPresent();
+		assertThat(plan(lesson("2-1", MONDAY.plusDays(1), 4, 1, lee, lab)).clash(peers)).as("교실").isPresent();
+		assertThat(plan(lesson("1-1", MONDAY, 2, 1, kim, lab)).clash(mine)).as("학급").isPresent();
 	}
 
 	private DayPlan plan(Placed other) {
@@ -73,8 +74,12 @@ class DayPlanTests {
 	}
 
 	private static Placed lesson(LocalDate date, int period, int length, UUID teacher, UUID room) {
-		return new Placed(UUID.randomUUID(), date, false, false, date.atTime(8 + period, 0), period, length, TERM,
-				List.of("1-1"), 1, room == null ? Set.of() : Set.of(room), Set.of(teacher), Set.of(teacher));
+		return lesson("1-1", date, period, length, teacher, room);
+	}
+
+	private static Placed lesson(String schoolClass, LocalDate date, int period, int length, UUID teacher, UUID room) {
+		return new Placed(UUID.randomUUID(), date, false, false, false, date.atTime(8 + period, 0), period, length, TERM,
+				List.of(schoolClass), 1, room == null ? Set.of() : Set.of(room), Set.of(teacher), Set.of(teacher));
 	}
 
 }
