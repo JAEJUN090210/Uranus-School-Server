@@ -1,3 +1,4 @@
+# 운영 환경용. Portainer 무료판은 저장소의 파일을 볼륨으로 연결하지 못하므로 이 파일만으로 동작해야 한다.
 name: uranus-school-prod
 
 services:
@@ -16,7 +17,7 @@ services:
       retries: 20
 
   server:
-    build: .
+    image: ghcr.io/jaejun090210/uranus-school-server:latest
     restart: unless-stopped
     depends_on:
       postgres:
@@ -35,13 +36,12 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on: [server]
-    environment:
-      API_ADDRESS: ${API_ADDRESS:?}
+    # 도메인을 적으면 HTTPS 인증서를 자동으로 발급한다.
+    command: caddy reverse-proxy --from ${API_ADDRESS:?} --to server:8080
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
 
 volumes:
