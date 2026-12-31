@@ -35,6 +35,10 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 		SWAP_FAILED,
 		/** 관리자가 반영한 교체를 되돌렸다. */
 		SWAP_UNDONE,
+		/** 보강을 넣었다. */
+		MAKEUP_ADDED,
+		/** 보강을 취소했다. */
+		MAKEUP_CANCELLED,
 		/** 정한 시간의 수업을 없앴다. */
 		LESSONS_CLOSED,
 		/** 없앤 수업을 되돌렸다. */
@@ -47,7 +51,7 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 	/**
 	 * 종류마다 필요한 것만 있고 나머지는 null이다. 사유는 담지 않는다.
 	 *
-	 * @param lesson 대강하는 수업이나 교체를 요청한 교사의 수업
+	 * @param lesson 대강이나 보강을 하는 수업, 교체를 요청한 교사의 수업
 	 * @param other 교체할 상대 교사의 수업
 	 * @param substitute 대강 교사
 	 * @param former 바뀌기 전의 대강 교사
@@ -69,6 +73,10 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 			return new Detail(lesson, null, substitute, former, null, null, null, null);
 		}
 
+		public static Detail makeup(Lesson lesson) {
+			return new Detail(lesson, null, null, null, null, null, null, null);
+		}
+
 		public static Detail swap(Lesson lesson, Lesson other) {
 			return new Detail(lesson, other, null, null, null, null, null, null);
 		}
@@ -86,7 +94,7 @@ public record News(UUID id, Kind kind, OffsetDateTime createdAt, Detail detail) 
 
 	}
 
-	/** 수업 하나. teacher는 원래 담당 교사이다. */
+	/** 수업 하나. teacher는 원래 담당 교사이고, 보강이면 보강하는 교사이다. */
 	public record Lesson(LocalDate date, int period, int length, List<String> classes, String name, Person teacher) {
 
 		Lesson withoutTeacher() {

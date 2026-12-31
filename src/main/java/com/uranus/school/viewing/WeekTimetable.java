@@ -30,11 +30,12 @@ public record WeekTimetable(List<Day> days) {
 	 * @param name 이동수업의 묶음 이름. 없으면 null이다.
 	 * @param movedFrom 교체로 옮겨 온 수업의 원래 때, 아니면 null
 	 * @param movedTo 교체로 옮겨 간 때, 아니면 null. removed에만 있다.
+	 * @param makeup 보강인지. 보강이면 id와 lessonId는 보강의 id이다.
 	 * @param closure 삭제한 수업이 아니면 null. removed에만 있다.
 	 * @param sections 이동수업이면 분반이 여러 개다. 순서는 바뀌지 않는다.
 	 */
 	public record Lesson(UUID id, UUID lessonId, int period, int length, String name, List<String> classes,
-			Time movedFrom, Time movedTo, Closure closure, List<Section> sections) {
+			Time movedFrom, Time movedTo, boolean makeup, Closure closure, List<Section> sections) {
 	}
 
 	/** reason은 학생에게 보내지 않는다. */
@@ -71,7 +72,7 @@ public record WeekTimetable(List<Day> days) {
 	private static List<Lesson> forStudents(List<Lesson> lessons, UnaryOperator<List<String>> names) {
 		return lessons.stream()
 			.map(lesson -> new Lesson(lesson.id(), lesson.lessonId(), lesson.period(), lesson.length(), lesson.name(),
-					lesson.classes(), lesson.movedFrom(), lesson.movedTo(),
+					lesson.classes(), lesson.movedFrom(), lesson.movedTo(), lesson.makeup(),
 					lesson.closure() == null ? null : new Closure(null),
 					lesson.sections().stream().map(section -> section.mapTeachers(names)).toList()))
 			.toList();

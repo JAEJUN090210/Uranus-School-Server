@@ -248,7 +248,7 @@ class SwapService {
 	}
 
 	private static boolean isPair(Placed mine, Placed other) {
-		return isSingle(other) && other.termId().equals(mine.termId()) && other.classes().equals(mine.classes())
+		return !other.makeup() && isSingle(other) && other.termId().equals(mine.termId()) && other.classes().equals(mine.classes())
 				&& other.length() == mine.length() && !other.originalTeachers().equals(mine.originalTeachers());
 	}
 

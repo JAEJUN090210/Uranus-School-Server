@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -180,6 +181,7 @@ class ViewingRepository {
 							rs.getBoolean("moved") ? new Time(key.originalDate(), rs.getInt("original_period")) : null,
 							rs.getObject("moved_to_date") == null ? null
 									: new Time(rs.getObject("moved_to_date", LocalDate.class), rs.getInt("moved_to_period")),
+							false,
 							rs.getBoolean("closed") ? new Closure(rs.getString("reason")) : null, new ArrayList<>());
 					lessons.put(key, lesson);
 				}
@@ -193,7 +195,37 @@ class ViewingRepository {
 			DayLessons day = days.computeIfAbsent(key.date(), date -> new DayLessons(new ArrayList<>(), new ArrayList<>()));
 			(key.removed() ? day.removed() : day.lessons()).add(lesson);
 		});
+		addMakeups(days, params, target, name);
 		return days;
+	}
+
+	private void addMakeups(Map<LocalDate, DayLessons> days, Map<String, Object> params, Target target, String name) {
+		String filter = switch (target) {
+			case Target.OfClass _ -> "c.grade = :grade and c.number = :number";
+			case Target.OfTeacher _ -> "m.teacher_id = :id";
+			case Target.OfRoom _ -> "m.room_id = :id";
+		};
+		jdbc.sql("""
+				select m.id, m.date, m.period, m.length, c.grade || '-' || c.number as school_class, m.subject_id,
+				       su.name as subject, su.short_name, r.name as room, %s as teacher
+				from makeup m
+				join school_class c on c.id = m.class_id
+				join subject su on su.id = m.subject_id
+				join teacher t on t.id = m.teacher_id
+				left join room r on r.id = m.room_id
+				where m.date between :from and :to and %s
+				""".formatted(name, filter)).params(params).query(rs -> {
+			UUID id = rs.getObject("id", UUID.class);
+			Section section = new Section(rs.getObject("subject_id", UUID.class), rs.getString("subject"),
+					rs.getString("short_name"), rs.getString("room"), List.of(rs.getString("teacher")), null);
+			List<Lesson> lessons = days
+				.computeIfAbsent(rs.getObject("date", LocalDate.class),
+						_ -> new DayLessons(new ArrayList<>(), new ArrayList<>()))
+				.lessons();
+			lessons.add(new Lesson(id, id, rs.getInt("period"), rs.getInt("length"), null,
+					List.of(rs.getString("school_class")), null, null, true, null, List.of(section)));
+			lessons.sort(Comparator.comparingInt(Lesson::period));
+		});
 	}
 
 	private static String names(String name, String column) {

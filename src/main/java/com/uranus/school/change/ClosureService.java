@@ -1,8 +1,6 @@
 package com.uranus.school.change;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -39,18 +37,25 @@ class ClosureService {
 
 	private final LostChanges lost;
 
+	private final MakeupRepository makeups;
+
+	private final LessonTimes times;
+
 	private final TermRepository terms;
 
 	private final NewsWriter news;
 
 	ClosureService(ClosureRepository closures, DayPlanRepository plans, SubstitutionRepository substitutions,
-			SwapRepository swaps, SwapService swapService, LostChanges lost, TermRepository terms, NewsWriter news) {
+			SwapRepository swaps, SwapService swapService, LostChanges lost, MakeupRepository makeups, LessonTimes times,
+			TermRepository terms, NewsWriter news) {
 		this.closures = closures;
 		this.plans = plans;
 		this.substitutions = substitutions;
 		this.swaps = swaps;
 		this.swapService = swapService;
 		this.lost = lost;
+		this.makeups = makeups;
+		this.times = times;
 		this.terms = terms;
 		this.news = news;
 	}
@@ -69,18 +74,26 @@ class ClosureService {
 		DayPlan before = plans.plan(date, date);
 		Closure closure = require(closures.insert(input, targets));
 		DayPlan after = plans.plan(date, date);
-		// 이동수업은 듣는 반이 하나라도 남으면 그대로 한다.
-		List<Placed> changed = before.lessons().stream().filter(item -> !after.lessons().contains(item)).toList();
+		// 이동수업은 듣는 반이 하나라도 남으면 듣는 반만 줄어든다. 보강은 삭제한 시간에도 넣을 수 있으므로 따로 찾는다.
+		List<Placed> changed = before.lessons()
+			.stream()
+			.filter(item -> isMakeupIn(closure, item) || !after.lessons().contains(item))
+			.toList();
 		List<Swap> lostSwaps = swaps.active(date)
 			.stream()
 			.filter(swap -> Stream.of(swap.requester(), swap.peer()).anyMatch(side -> isIn(changed, side)))
 			.toList();
 		lost.cancel(
 				changed.stream()
-					.filter(item -> after.find(item.blockId(), item.originalDate()).isEmpty())
+					.filter(item -> !item.makeup() && after.find(item.blockId(), item.originalDate()).isEmpty())
 					.flatMap(item -> substitutions.listOfLesson(item.blockId(), item.originalDate()).stream())
 					.toList(),
-				lostSwaps, input.cancelChanges(), "그 시간의 수업이 없어져 취소되었습니다.");
+				lostSwaps,
+				changed.stream()
+					.filter(Placed::makeup)
+					.flatMap(item -> makeups.find(item.blockId()).stream())
+					.toList(),
+				input.cancelChanges(), "그 시간의 수업이 없어져 취소되었습니다.");
 		lostSwaps.stream().filter(swap -> swap.status() == Status.APPLIED).forEach(this::requireRoomToReturn);
 		tell(Kind.LESSONS_CLOSED, closure, changed);
 		lostSwaps.forEach(swapService::tellCancelled);
@@ -94,33 +107,30 @@ class ClosureService {
 		LocalDate date = closure.date();
 		DayPlan before = plans.plan(date, date);
 		closures.delete(id);
-		closures.termOf(date)
-			.ifPresent(term -> requireUpcoming(date, closures.startsAt(term), closure.firstPeriod()));
+		times.requireNotStarted(date, closure.firstPeriod() == null ? 1 : closure.firstPeriod());
 		DayPlan after = plans.plan(date, date);
 		List<Placed> returned = after.lessons().stream().filter(item -> !before.lessons().contains(item)).toList();
 		returned.forEach(item -> requireNoClash(after, item));
 		tell(Kind.LESSONS_REOPENED, closure, returned);
 	}
 
-	/** 학기 중의 평일이고, 정한 교시가 있으며 아직 시작하지 않았는지 확인한다. */
+	/** 하루 전체면 첫 교시부터 본다. */
 	private UUID requireTime(Closure.Input input) {
-		if (input.date().getDayOfWeek().getValue() > DayOfWeek.FRIDAY.getValue()) {
-			throw ApiException.invalid("월요일부터 금요일까지의 날짜를 골라 주세요.");
-		}
-		UUID term = closures.termOf(input.date()).orElseThrow(() -> ApiException.invalid("학기 중의 날짜를 골라 주세요."));
-		List<LocalTime> startsAt = closures.startsAt(term);
-		Integer first = input.firstPeriod();
-		Integer last = input.lastPeriod();
-		if ((first == null) != (last == null) || (first != null && (first > last || last > startsAt.size()))) {
+		if ((input.firstPeriod() == null) != (input.lastPeriod() == null)) {
 			throw ApiException.invalid("교시를 확인해 주세요.");
 		}
-		requireUpcoming(input.date(), startsAt, first);
-		return term;
+		return input.firstPeriod() == null ? times.requireUpcoming(input.date(), 1, 1)
+				: times.requireUpcoming(input.date(), input.firstPeriod(), input.lastPeriod());
 	}
 
-	private static void requireUpcoming(LocalDate date, List<LocalTime> startsAt, Integer firstPeriod) {
-		int index = firstPeriod == null ? 0 : firstPeriod - 1;
-		ChangeClock.requireUpcoming(date.atTime(index < startsAt.size() ? startsAt.get(index) : LocalTime.MIN));
+	/** 삭제한 시간에 그 반이 하기로 한 보강. */
+	private static boolean isMakeupIn(Closure closure, Placed lesson) {
+		return lesson.makeup()
+				&& (closure.firstPeriod() == null || (closure.firstPeriod() < lesson.period() + lesson.length()
+						&& closure.lastPeriod() >= lesson.period()))
+				&& (closure.wholeSchool() || closure.targets()
+					.stream()
+					.anyMatch(target -> lesson.classes().stream().anyMatch(target::includes)));
 	}
 
 	private static boolean isIn(List<Placed> lessons, Side side) {

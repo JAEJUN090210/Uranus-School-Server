@@ -1,7 +1,6 @@
 package com.uranus.school.change;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,21 +21,6 @@ class ClosureRepository {
 
 	ClosureRepository(JdbcClient jdbc) {
 		this.jdbc = jdbc;
-	}
-
-	Optional<UUID> termOf(LocalDate date) {
-		return jdbc.sql("select id from term where :date between starts_on and ends_on")
-			.param("date", date)
-			.query(UUID.class)
-			.optional();
-	}
-
-	/** 교시마다 시작하는 시각. */
-	List<LocalTime> startsAt(UUID termId) {
-		return jdbc.sql("select starts_at from term_period where term_id = :termId order by period")
-			.param("termId", termId)
-			.query(LocalTime.class)
-			.list();
 	}
 
 	UUID insert(Closure.Input input, List<ClassTarget> targets) {

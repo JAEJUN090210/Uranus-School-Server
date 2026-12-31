@@ -45,11 +45,17 @@ class DayPlanRepository {
 
 	DayPlan plan(LocalDate from, LocalDate to) {
 		List<Placed> lessons = jdbc.sql("with daily as (" + DailyLessons.SQL + ")" + """
-				select daily.*, p.starts_at,
+				select daily.*, false as makeup, p.starts_at,
 				       daily.length < (select b.length from timetable_block b where b.id = daily.block_id) as cut,
 				       array(select c.grade || '-' || c.number
 				             from timetable_lesson_class lc join school_class c on c.id = lc.class_id
-				             where lc.lesson_id = daily.lesson_id order by c.grade, c.number) as classes,
+				             where lc.lesson_id = daily.lesson_id and exists (
+				                 select from generate_series(daily.period, daily.period + daily.length - 1) n
+				                 where not exists (
+				                     select from closed_time t
+				                     where t.date = daily.date and n between t.first_period and t.last_period
+				                       and (t.grade is null or t.grade = c.grade) and (t.number is null or t.number = c.number)))
+				             order by c.grade, c.number) as classes,
 				       (select count(*) from timetable_section s where s.lesson_id = daily.lesson_id) as sections,
 				       array(select s.room_id from timetable_section s
 				             where s.lesson_id = daily.lesson_id and s.room_id is not null) as rooms,
@@ -58,12 +64,21 @@ class DayPlanRepository {
 				       array(select x.original_id from timetable_section s, lateral %1$s x
 				             where s.lesson_id = daily.lesson_id) as original_teachers
 				from daily join term_period p on p.term_id = daily.term_id and p.period = daily.period
-				order by daily.date, daily.period, daily.block_id
+				union all
+				select m.date, m.period, m.length, m.id, null, c.term_id, m.date, false, false, null, true, p.starts_at, false,
+				       array[c.grade || '-' || c.number], 1, array_remove(array[m.room_id], null), array[m.teacher_id],
+				       array[m.teacher_id]
+				from makeup m
+				join school_class c on c.id = m.class_id
+				join term_period p on p.term_id = c.term_id and p.period = m.period
+				where m.date between :from and :to
+				order by date, period, block_id
 				""".formatted(DailyLessons.TEACHERS))
 			.param("from", from)
 			.param("to", to)
 			.query((rs, _) -> new Placed(rs.getObject("block_id", UUID.class),
-					rs.getObject("original_date", LocalDate.class), rs.getBoolean("moved"), rs.getBoolean("cut"),
+					rs.getObject("original_date", LocalDate.class), rs.getBoolean("moved"), rs.getBoolean("makeup"),
+					rs.getBoolean("cut"),
 					rs.getObject("date", LocalDate.class).atTime(rs.getObject("starts_at", LocalTime.class)),
 					rs.getInt("period"), rs.getInt("length"), rs.getObject("term_id", UUID.class),
 					List.of((String[]) rs.getArray("classes").getArray()), rs.getInt("sections"), ids(rs.getArray("rooms")),
