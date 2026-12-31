@@ -24,3 +24,34 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build
+
+  image:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/jaejun090210/uranus-school-server:latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t "$IMAGE" .
+      - name: 운영 설정으로 실행해 확인
+        env:
+          API_ADDRESS: http://localhost
+          DB_PASSWORD: ci-only
+          URANUS_JWT_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only
+        run: |
+          docker compose -f compose.prod.yaml up -d
+          if ! curl -fsS --retry 30 --retry-delay 3 --retry-all-errors http://localhost/actuator/health; then
+            docker compose -f compose.prod.yaml logs
+            exit 1
+          fi
+      - name: 이미지 올리기
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
