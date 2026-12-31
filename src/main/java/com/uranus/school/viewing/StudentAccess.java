@@ -36,6 +36,12 @@ public class StudentAccess {
 
 	/** 코드가 맞으면 그 학교의 범위에서 실행한다. */
 	public <T> T inSchool(String input, HttpServletRequest request, Function<School, T> work) {
+		School school = find(input, request);
+		return scope.school(school.id(), () -> work.apply(school));
+	}
+
+	/** 코드가 맞는 학교를 찾는다. 틀린 코드는 접속한 주소마다 센다. */
+	public School find(String input, HttpServletRequest request) {
 		String code = SchoolCodes.normalize(input);
 		String address = request.getRemoteAddr();
 		if (attempts.isBlocked(address, code)) {
@@ -47,7 +53,7 @@ public class StudentAccess {
 			throw new ApiException(ErrorCode.SCHOOL_CODE_NOT_FOUND);
 		}
 		attempts.succeeded(address, code);
-		return scope.school(school.id(), () -> work.apply(school));
+		return school;
 	}
 
 }

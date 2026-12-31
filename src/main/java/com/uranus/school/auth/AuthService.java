@@ -5,11 +5,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwsHeader;
-import org.springframework.security.oauth2.jwt.JwtClaimsSet;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
 import com.uranus.school.account.Account;
@@ -37,18 +32,18 @@ class AuthService {
 
 	private final Passwords passwords;
 
-	private final JwtEncoder jwtEncoder;
+	private final AccessTokens accessTokens;
 
 	private final AuthProperties properties;
 
 	AuthService(DatabaseScope scope, SchoolRepository schools, AccountRepository accounts, SessionRepository sessions,
-			Passwords passwords, JwtEncoder jwtEncoder, AuthProperties properties) {
+			Passwords passwords, AccessTokens accessTokens, AuthProperties properties) {
 		this.scope = scope;
 		this.schools = schools;
 		this.accounts = accounts;
 		this.sessions = sessions;
 		this.passwords = passwords;
-		this.jwtEncoder = jwtEncoder;
+		this.accessTokens = accessTokens;
 		this.properties = properties;
 	}
 
@@ -188,21 +183,9 @@ class AuthService {
 	}
 
 	private Tokens tokens(Account account, boolean mustChangePassword, RefreshToken refreshToken) {
-		Instant now = Instant.now();
-		JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
-			.subject(account.id().toString())
-			.issuedAt(now)
-			.expiresAt(now.plus(properties.accessTokenTtl()))
-			.claim(CurrentAccount.ROLE, account.role().name())
-			.claim(CurrentAccount.MUST_CHANGE_PASSWORD, mustChangePassword);
-		if (account.schoolId() != null) {
-			claims.claim(CurrentAccount.SCHOOL_ID, account.schoolId().toString());
-		}
-		String accessToken = jwtEncoder
-			.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
-			.getTokenValue();
-		return new Tokens(accessToken, properties.accessTokenTtl().toSeconds(), refreshToken.value(),
+		String accessToken = accessTokens.issue(account.id(), account.role().name(), account.schoolId(),
 				mustChangePassword);
+		return new Tokens(accessToken, accessTokens.ttlSeconds(), refreshToken.value(), mustChangePassword);
 	}
 
 }

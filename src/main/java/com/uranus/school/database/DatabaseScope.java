@@ -35,6 +35,11 @@ public class DatabaseScope {
 		return run("app.platform", "on", work);
 	}
 
+	/** 한 개발자의 API 키와 신청만 다룬다. */
+	public <T> T developer(UUID developerId, Supplier<T> work) {
+		return run("app.developer_id", Objects.requireNonNull(developerId).toString(), work);
+	}
+
 	/** 계정이 속한 범위. 운영자는 학교가 없다. */
 	public <T> T owner(UUID schoolIdOrNull, Supplier<T> work) {
 		return schoolIdOrNull == null ? platform(work) : school(schoolIdOrNull, work);

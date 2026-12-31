@@ -41,7 +41,8 @@ import com.uranus.school.common.Authorities;
 class SecurityConfig {
 
 	private static final Set<String> TOKEN_ENDPOINTS = Set.of("/api/v1/auth/login", "/api/v1/auth/refresh",
-			"/api/v1/auth/logout");
+			"/api/v1/auth/logout", "/api/v1/developer/auth/github", "/api/v1/developer/auth/refresh",
+			"/api/v1/developer/auth/logout");
 
 	@Bean
 	SecurityFilterChain api(HttpSecurity http,
@@ -61,8 +62,11 @@ class SecurityConfig {
 				.permitAll()
 				.requestMatchers("/api/v1/teacher/**")
 				.hasAnyRole("TEACHER", "SCHOOL_ADMIN")
+				// 개발자는 계정이 없으므로 제외한다.
 				.requestMatchers("/api/v1/auth/me", "/api/v1/auth/password")
-				.authenticated()
+				.hasAnyAuthority(Authorities.PASSWORD_CHANGE, "ROLE_OPERATOR", "ROLE_SCHOOL_ADMIN", "ROLE_TEACHER")
+				.requestMatchers("/api/v1/developer/**")
+				.hasRole(AccessTokens.DEVELOPER)
 				.requestMatchers("/api/v1/operator/**")
 				.hasRole("OPERATOR")
 				.requestMatchers("/api/v1/admin/**")
