@@ -11,10 +11,16 @@ public enum ErrorCode {
 	PASSWORD_UNCHANGED(HttpStatus.BAD_REQUEST, "현재 비밀번호와 다른 비밀번호를 입력해 주세요."),
 	CURRENT_PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "현재 비밀번호가 올바르지 않습니다."),
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "로그인 정보가 올바르지 않습니다."),
+	GITHUB_LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "GitHub 로그인을 마치지 못했습니다. 다시 로그인해 주세요."),
+	INVALID_API_KEY(HttpStatus.UNAUTHORIZED, "API 키가 올바르지 않습니다."),
 	SESSION_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다. 다시 로그인해 주세요."),
 	UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
 	PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "임시 비밀번호를 먼저 변경해 주세요."),
 	FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다."),
+	API_PERMISSION_REQUIRED(HttpStatus.FORBIDDEN, "학교 관리자의 승인이 필요한 조회입니다."),
+	API_KEY_STOPPED(HttpStatus.FORBIDDEN, "사용이 중지된 API 키입니다."),
+	API_KEY_SCHOOL_MISMATCH(HttpStatus.FORBIDDEN, "이 API 키를 발급받은 학교의 코드가 아닙니다."),
+	DEVELOPER_BLOCKED(HttpStatus.FORBIDDEN, "운영자가 사용을 제한한 개발자입니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다."),
 	DUPLICATE(HttpStatus.CONFLICT, "이미 등록된 내용입니다."),
 	TERM_OVERLAP(HttpStatus.CONFLICT, "다른 학기와 기간이 겹칩니다."),
@@ -40,10 +46,16 @@ public enum ErrorCode {
 	ALREADY_SUBSTITUTED(HttpStatus.CONFLICT, "이미 대강을 배정한 수업입니다."),
 	PIN_LIMIT(HttpStatus.CONFLICT, "공지는 3개까지 고정할 수 있습니다. 다른 공지의 고정을 먼저 풀어 주세요."),
 	NO_TERM(HttpStatus.CONFLICT, "학기를 먼저 등록해 주세요."),
+	API_KEY_LIMIT(HttpStatus.CONFLICT, "API 키는 5개까지 만들 수 있습니다. 쓰지 않는 키를 먼저 삭제해 주세요."),
+	API_REQUEST_PENDING(HttpStatus.CONFLICT, "이미 승인을 기다리는 신청이 있습니다."),
+	API_REQUEST_CLOSED(HttpStatus.CONFLICT, "이미 처리되었거나 취소된 신청입니다."),
 	LOGIN_ID_TAKEN(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
 	SCHOOL_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "학교 코드를 다시 확인해 주세요."),
 	TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "학교 코드를 여러 번 틀려 잠시 제한되었습니다. 잠시 후 다시 시도해 주세요."),
-	ACCOUNT_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인에 여러 번 실패해 잠시 제한되었습니다. 나중에 다시 시도하거나 관리자에게 문의해 주세요.");
+	API_MINUTE_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "1분에 60번까지 호출할 수 있습니다. 잠시 후 다시 시도해 주세요."),
+	API_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "하루에 10,000번까지 호출할 수 있습니다. 내일 다시 시도해 주세요."),
+	ACCOUNT_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인에 여러 번 실패해 잠시 제한되었습니다. 나중에 다시 시도하거나 관리자에게 문의해 주세요."),
+	GITHUB_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "지금은 GitHub에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.");
 
 	final HttpStatus status;
 
