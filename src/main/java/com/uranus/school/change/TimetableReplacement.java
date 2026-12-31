@@ -38,7 +38,7 @@ public class TimetableReplacement {
 		List<Swap> lostSwaps = swaps.orphans(termId);
 		Map<UUID, Substitution> lostSubstitutions = new LinkedHashMap<>();
 		substitutions.orphans(termId).forEach(item -> lostSubstitutions.put(item.id(), item));
-		// 교체한 수업에 배정한 보강은 교체와 함께 취소한다. 원래 자리에서는 겹칠 수 있다.
+		// 교체한 수업에 배정한 대강은 교체와 함께 취소한다. 원래 자리에서는 겹칠 수 있다.
 		lostSwaps.stream()
 			.filter(swap -> swap.status() == Status.APPLIED)
 			.flatMap(swap -> Stream.of(swap.requester(), swap.peer()))

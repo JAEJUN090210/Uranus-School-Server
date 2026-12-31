@@ -13,7 +13,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** 며칠 동안 실제로 하는 모든 수업과, 교사가 수업할 수 없는 시간. 보강과 교체의 충돌을 여기에서 검사한다. */
+/** 며칠 동안 실제로 하는 모든 수업과, 교사가 수업할 수 없는 시간. 대강과 교체의 충돌을 여기에서 검사한다. */
 record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 
 	/**
@@ -21,7 +21,7 @@ record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 	 *
 	 * @param originalDate 주간 시간표대로라면 하는 날. blockId와 함께 수업을 구분한다.
 	 * @param moved 교체로 옮긴 수업인지
-	 * @param teachers 보강을 반영한 교사
+	 * @param teachers 대강을 반영한 교사
 	 * @param originalTeachers 원래 담당 교사
 	 */
 	record Placed(UUID blockId, LocalDate originalDate, boolean moved, LocalDateTime startsAt, int period, int length,
@@ -49,7 +49,7 @@ record DayPlan(List<Placed> lessons, Set<Unavailable> unavailable) {
 	/** 두 수업의 자리를 바꿀 수 없는 이유. */
 	enum Problem {
 
-		ALREADY_CHANGED("이미 보강이나 교체로 바뀐 수업입니다."),
+		ALREADY_CHANGED("이미 대강이나 교체로 바뀐 수업입니다."),
 		REQUEST_IN_PROGRESS("이미 교체를 요청 중인 수업입니다."),
 		PEER_WITHOUT_ACCOUNT("상대 교사에게 로그인 계정이 없어 요청할 수 없습니다."),
 		REQUESTER_BUSY("옮겨 갈 시간에 요청한 교사의 다른 수업이 있습니다."),

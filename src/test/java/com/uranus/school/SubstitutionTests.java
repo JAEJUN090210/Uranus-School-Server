@@ -105,7 +105,7 @@ class SubstitutionTests {
 		assertThat(assign(kim, choi, null).status()).as("담당 교사가 아니다").isEqualTo(400);
 		assertThat(assign(lee, kim, null).status()).isEqualTo(201);
 		assertThat(code(assign(lee, kim, null))).as("이미 배정한 수업").isEqualTo("TEACHER_BUSY");
-		assertThat(code(assign(blockOf(park), park, kim, MONDAY))).as("다른 보강을 맡은 교사").isEqualTo("TEACHER_BUSY");
+		assertThat(code(assign(blockOf(park), park, kim, MONDAY))).as("다른 대강을 맡은 교사").isEqualTo("TEACHER_BUSY");
 		assertThat(assign(blockOf(lee), lee, kim, MONDAY.plusDays(1)).status()).as("그 날 없는 수업").isEqualTo(404);
 	}
 
@@ -122,7 +122,7 @@ class SubstitutionTests {
 		assertThat(changed.body().path("substitute").path("name").asString()).isEqualTo("정하은");
 		assertThat(changed.body().path("reason").isNull()).isTrue();
 		JsonNode news = api.get("/teacher/news", kimToken).body().get(0);
-		assertThat(news.path("kind").asString()).as("바뀌기 전의 보강 교사").isEqualTo("SUBSTITUTION_CHANGED");
+		assertThat(news.path("kind").asString()).as("바뀌기 전의 대강 교사").isEqualTo("SUBSTITUTION_CHANGED");
 		assertThat(news.path("detail").path("former").path("name").asString()).isEqualTo("김민수");
 		assertThat(news.path("detail").path("substitute").path("id").asString()).isEqualTo(jung);
 		assertThat(news.path("detail").path("lesson").path("teacher").path("name").asString()).isEqualTo("이서연");
@@ -147,7 +147,7 @@ class SubstitutionTests {
 		LocalDate from = MONDAY.plusWeeks(1);
 		Response refused = publish(next, from, false);
 		assertThat(code(refused)).isEqualTo("CHANGES_WILL_BE_CANCELLED");
-		assertThat(refused.body().path("issues").size()).as("적용일 뒤의 보강만").isEqualTo(1);
+		assertThat(refused.body().path("issues").size()).as("적용일 뒤의 대강만").isEqualTo(1);
 		assertThat(refused.body().path("issues").get(0).path("substitution").path("date").asString())
 			.isEqualTo(MONDAY.plusWeeks(2).toString());
 		assertThat(call(HttpMethod.GET, "/timetables/" + next, null).body().path("timetable").path("effectiveFrom").isNull())

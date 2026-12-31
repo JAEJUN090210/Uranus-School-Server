@@ -12,7 +12,7 @@ import com.uranus.school.common.Person;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** 보강. DatabaseScope의 학교 범위에서 호출해야 한다. */
+/** 대강. DatabaseScope의 학교 범위에서 호출해야 한다. */
 @Repository
 class SubstitutionRepository {
 
@@ -42,7 +42,7 @@ class SubstitutionRepository {
 		this.jdbc = jdbc;
 	}
 
-	/** 보강하는 수업. date는 주간 시간표대로라면 하는 날이다. */
+	/** 대강하는 수업. date는 주간 시간표대로라면 하는 날이다. */
 	record Key(UUID blockId, LocalDate date) {
 	}
 
@@ -98,7 +98,7 @@ class SubstitutionRepository {
 			.list();
 	}
 
-	/** 그 계정의 교사가 빠지거나 대신하는 보강. */
+	/** 그 계정의 교사가 빠지거나 대신하는 대강. */
 	List<Substitution> listOf(UUID accountId, LocalDate from, LocalDate to) {
 		return jdbc.sql(SUBSTITUTIONS + """
 				where coalesce(m.date, sub.date) between :from and :to
@@ -119,7 +119,7 @@ class SubstitutionRepository {
 			.list();
 	}
 
-	/** 그 날 적용되는 시간표에 없는 수업의, 오늘 이후 보강. 다른 시간표를 공개하면 생긴다. */
+	/** 그 날 적용되는 시간표에 없는 수업의, 오늘 이후 대강. 다른 시간표를 공개하면 생긴다. */
 	List<Substitution> orphans(UUID termId) {
 		return jdbc.sql(SUBSTITUTIONS + """
 				join timetable_lesson l on l.id = b.lesson_id
