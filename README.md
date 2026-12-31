@@ -27,6 +27,7 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 |---|---|
 | `URANUS_OPERATOR_LOGIN_ID`, `URANUS_OPERATOR_PASSWORD` | 첫 운영자 계정. 운영자가 한 명도 없을 때만 사용하며 첫 로그인 때 비밀번호를 바꿔야 합니다. |
 | `URANUS_JWT_SECRET` | 액세스 토큰 서명 키(32바이트 이상). 없으면 시작할 때마다 임시 키를 만들므로 운영 환경에서는 반드시 설정합니다. |
+| `URANUS_GITHUB_CLIENT_ID`, `URANUS_GITHUB_CLIENT_SECRET` | 개발자 포털의 로그인에 쓰는 GitHub OAuth 앱. 없으면 개발자만 로그인할 수 없고 나머지는 그대로 동작합니다. |
 
 ## API
 
@@ -54,6 +55,10 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 | `/api/v1/admin/terms/{id}/excel` | 학교 관리자 | 기초 자료 양식 내려받기(GET)와 올리기(POST) |
 | `/api/v1/admin/accounts/excel` | 학교 관리자 | 교사 계정 일괄 발급 양식(GET)과 발급(POST) |
 | `/api/v1/admin/timetables/{id}/excel` | 학교 관리자 | 학급별, 교사별, 전체 교사 시간표 내려받기 |
+| `/api/v1/developer/auth` | 개발자 | GitHub 로그인(`/github`), 토큰 갱신, 로그아웃 |
+| `/api/v1/developer/me`, `/keys` | 개발자 | 내 정보, API 키 발급·재발급(`/secret`)·삭제, 조회 신청과 취소(`/request`) |
+| `/api/v1/admin/api-keys`, `/api-key-requests` | 학교 관리자 | API 키의 신청 승인(`/approval`)과 거절(`/rejection`), 중지와 다시 사용(`/stop`) |
+| `/api/v1/operator/developers`, `/api-keys` | 운영자 | 개발자와 키 목록, 개발자 제한(`/block`), 키 중지(`/stop`) |
 
 - 교사와 학교 관리자는 `schoolCode`를 함께 보내 로그인하고, 운영자는 `schoolCode` 없이 로그인합니다.
 - 갱신 토큰은 한 번만 쓸 수 있습니다. 이미 쓴 토큰을 다시 보내면 세션이 끝나므로, 앱은 갱신 요청을 동시에 보내지 않아야 합니다.
@@ -129,6 +134,17 @@ Gradle 실행에는 JDK 17 이상이 필요하며, JDK 25가 없으면 Gradle이
 - 받는 사람은 소식을 적을 때 정합니다. 스스로 한 일은 본인에게 보내지 않습니다.
 - 문장은 앱이 만듭니다. 서버는 종류(`kind`)와 수업, 날짜 같은 내용(`detail`)만 보냅니다. 사유는 담지 않고, 학생에게는 교사 이름도 보내지 않습니다.
 - 30일이 지난 소식은 그 학교에 새 소식을 적을 때 지웁니다.
+
+## 개발자와 API 키
+
+학교 밖의 개발자가 학교의 자료를 조회할 수 있게 키를 발급합니다. 키로 조회하는 API는 아직 없습니다.
+
+- 개발자는 GitHub으로 로그인합니다. 포털이 받은 `code`를 서버에 보내면 서버가 GitHub에 확인하고 우리 토큰을 줍니다. 공개된 번호, 아이디, 이름만 저장하고 GitHub의 토큰은 저장하지 않습니다. `state` 확인과 PKCE의 `codeVerifier` 생성은 포털이 합니다.
+- 키 하나는 학교 한 곳에만 쓰며, 개발자 한 명이 5개까지 만듭니다. 키의 값은 해시만 저장하므로 발급할 때만 보여줄 수 있습니다.
+- 학생 앱과 같은 조회는 키를 만들면 바로 쓸 수 있습니다. 나머지 조회(`ApiPermission`)는 용도와 함께 신청하고 학교 관리자가 승인해야 `permissions`에 들어갑니다. 신청은 키마다 한 번에 하나이며, 새로 쓸 조회만 담습니다.
+- 학교 관리자에게는 신청한 적이 있는 키만 보입니다. 운영자에게는 모든 키가 보입니다.
+- 학교의 중지(`schoolStop`)와 운영자의 중지(`operatorStop`)는 따로입니다. 운영자가 개발자를 제한하면 로그인해서 이유(`block`)를 볼 수 있지만 키를 만들거나 신청할 수 없습니다.
+- 개발자의 요청은 `DatabaseScope.developer`에서 실행하므로 다른 개발자의 키는 보이지 않습니다.
 
 ## 엑셀
 
