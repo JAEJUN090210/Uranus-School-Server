@@ -22,6 +22,19 @@ class TestcontainersConfiguration {
 	}
 
 	@Bean
+	FakeFirebase fakeFirebase() {
+		return new FakeFirebase();
+	}
+
+	@Bean
+	DynamicPropertyRegistrar firebaseProperties(FakeFirebase firebase) {
+		return registry -> {
+			registry.add("uranus.firebase.key", firebase::key);
+			registry.add("uranus.firebase.api-url", firebase::url);
+		};
+	}
+
+	@Bean
 	DynamicPropertyRegistrar githubProperties(FakeGithub github) {
 		return registry -> {
 			registry.add("uranus.github.client-id", () -> FakeGithub.CLIENT_ID);

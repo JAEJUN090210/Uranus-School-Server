@@ -14,7 +14,8 @@ import org.springframework.context.annotation.Import;
 @Import({ TestcontainersConfiguration.class, ApiClient.class })
 @SpringBootTest(properties = { "uranus.bootstrap-operator.login-id=operator",
 		"uranus.bootstrap-operator.password=" + ApiClient.OPERATOR_TEMPORARY_PASSWORD,
-		"uranus.generation.poll-interval=100ms", "uranus.generation.unimproved=1s" })
+		"uranus.generation.poll-interval=100ms", "uranus.generation.unimproved=1s",
+		"uranus.push.poll-interval=50ms", "uranus.push.retry-delay=10ms" })
 @AutoConfigureMockMvc
 public @interface IntegrationTest {
 

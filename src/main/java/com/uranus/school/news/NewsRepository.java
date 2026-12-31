@@ -42,9 +42,12 @@ class NewsRepository {
 		// 오래된 소식은 새 소식을 적을 때 함께 지운다.
 		jdbc.sql("delete from news where created_at < :old").param("old", OffsetDateTime.now().minus(KEPT)).update();
 		jdbc.sql("""
-				insert into news (kind, actor_id, to_teachers, to_admins, to_students, teacher_ids, classes, detail)
-				values (:kind, :actorId, :teachers, :admins, :students, string_to_array(:teacherIds, ',')::uuid[],
-				        string_to_array(:classes, ','), cast(:detail as jsonb))
+				with saved as (
+				    insert into news (kind, actor_id, to_teachers, to_admins, to_students, teacher_ids, classes, detail)
+				    values (:kind, :actorId, :teachers, :admins, :students, string_to_array(:teacherIds, ',')::uuid[],
+				            string_to_array(:classes, ','), cast(:detail as jsonb))
+				    returning id)
+				insert into push_queue (news_id) select id from saved
 				""")
 			.param("kind", kind.name())
 			.param("actorId", actorId)
